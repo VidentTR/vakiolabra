@@ -206,11 +206,13 @@ def postaus(did, ai=True, uusi=False):
     on_ennakko = luk is None
     lahde = ennakko if on_ennakko else luk
     pvm = str(lahde.pvm.iloc[0]); viikko = int(lahde.viikko.iloc[0])
-    teksti, malli = ai_teksti(dict(kierros=did, pvm=pvm, **a), did, uusi, "_ennakko" if on_ennakko else "") if ai else (None, None)
+    # ennakolla oma analyysi jokaiselle ennakkopäivälle (esim. ke ja pe), lukitulla oma
+    vaihe = f"_ennakko_{dt.datetime.fromisoformat(ennakko.luotu.iloc[0]):%Y%m%d}" if on_ennakko else ""
+    teksti, malli = ai_teksti(dict(kierros=did, pvm=pvm, **a), did, uusi, vaihe) if ai else (None, None)
     if on_ennakko:
         e = ennakko.iloc[0]; vaihto = f"{e.pelivaihto_eur:,.0f}".replace(",", " ")
         tila = (f'!!! info "Ennakko {dt.datetime.fromisoformat(e.luotu):%d.%m. klo %H.%M} – ei vielä lukittu"\n'
-                f"    Tämä on perjantain ennakko. Lopullinen ennuste lukitaan lauantaina, ja postaus päivittyy silloin.\n"
+                f"    Tämä on ennakko. Lopullinen ennuste lukitaan lauantaina, ja postaus päivittyy silloin.\n"
                 f"    Pelivaihto ennakon hetkellä oli {vaihto} €, joten pelijakauma voi vielä muuttua."
                 f" Kierros sulkeutuu {e.sulkeutuu}.\n")
     elif ennakko is not None:

@@ -1,8 +1,8 @@
 @echo off
-rem KONE B (Ollama): hakee uusimman datan, kirjoittaa postauksen paikallisella mallilla ja julkaisee sen.
-rem Ollama kayttaa oletuksena osoitetta http://localhost:11434. Malli valitaan muuttujalla OLLAMA_MODEL.
+rem Hakee uusimman datan, kirjoittaa postaukset paikallisella mallilla (Ollama) ja julkaisee ne.
+rem Malli valitaan muuttujalla OLLAMA_MODEL (oletus gemma4:12b).
 set REPO=C:\Git\vakiolabra
-if "%OLLAMA_MODEL%"=="" set OLLAMA_MODEL=gemma3:12b
+if "%OLLAMA_MODEL%"=="" set OLLAMA_MODEL=gemma4:12b
 
 cd /d %REPO% || exit /b 1
 git pull --quiet
