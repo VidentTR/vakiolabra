@@ -112,27 +112,50 @@ def faktat(a):
     return yleis, ero_l
 
 
-PROMPT = """Kirjoita lyhyt suomenkielinen blogiteksti Vakio-kierroksesta. Käytä VAIN alla olevia faktoja.
+PROMPT = """Kirjoita lyhyt suomenkielinen ingressi Vakio-kierroksen blogipostaukseen. Käytä VAIN alla olevia faktoja.
 
 Säännöt:
-- Kaksi kappaletta, yhteensä 90–150 sanaa. Ei otsikoita, ei luetteloita.
-- Kappale 1 kertoo YLEISKUVAN faktat, kappale 2 kertoo EROT-faktat.
-- Älä muuta yhtään lukua, joukkueen nimeä tai suuntaa (enemmän/vähemmän). Älä lisää mitään uutta tietoa,
+- 2–3 lausetta, yhteensä 40–70 sanaa. Yksi kappale, ei otsikoita eikä luetteloita.
+- Kerro kierroksen luonne: onko kierros helppo vai vaikea, ja mikä on kierroksen kiinnostavin havainto.
+- Mainitse enintään kaksi lukua. Tarkat luvut näytetään lukijalle erikseen taulukossa, joten älä luettele niitä.
+- Älä muuta lukuja, joukkueiden nimiä tai suuntia (enemmän/vähemmän). Älä lisää mitään uutta tietoa,
   kuten sarjatilanteita, pelaajia, loukkaantumisia tai arvioita joukkueiden vahvuudesta.
-- Kirjoita faktat omin sanoin luontevaksi tekstiksi. Vaihtele lauserakenteita äläkä toista samaa ilmausta
-  peräkkäisissä lauseissa. Jätä sulkumerkinnät pois ja kirjoita esimerkiksi "Wolverhamptonin kotivoitto".
-- Kaikkia sulkeissa olevia lukuja ei tarvitse toistaa; ota mukaan ne, jotka tekevät tekstistä selkeän.
-- Älä tee omia johtopäätöksiä tai selityksiä faktoista. Kerro vain, mitä faktoissa lukee.
+- Kirjoita elävästi kuin urheilulehden johdanto, mutta asiallisesti. Vältä kankeita ilmauksia
+  kuten "on havaittavissa" tai "kertoimet antavat aihetta".
 - Veikkaajat tarkoittaa Vakion pelaajia, ei jalkapalloilijoita eikä joukkueita.
-- Sanasto: kotijoukkue, vierasjoukkue, tasapeli, varma, avoin kohde, veikkaajat, pelijakauma, kertoimet.
-- Älä kehota pelaamaan tai lyömään vetoa. Asiallinen, rauhallinen sävy.
+- Älä kehota pelaamaan tai lyömään vetoa.
 
-YLEISKUVA:
+FAKTAT:
 {yleis}
-
-EROT:
 {erot}
 """
+
+
+def kooste(a):
+    """Lukijalle silmäiltävä tiivistelmä: tärkeimmät luvut listana ja veikkaajien poikkeamat taulukkona."""
+    K = a["kohteet"]; var = [x for x in K if x["rooli"] == "varma"]; auki = [x for x in K if x["rooli"] == "auki"]
+    vahvin = max(var, key=lambda x: x["suosikin_tn"]); heikoin = min(var, key=lambda x: x["suosikin_tn"])
+    pp = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
+    l = [f"- **Vahvin varma:** {vahvin['kohde']}. {vahvin['ottelu']} – merkki {vahvin['suosikki']}, {p100(vahvin['suosikin_tn'])} %",
+         f"- **Heikoin varma:** {heikoin['kohde']}. {heikoin['ottelu']} – merkki {heikoin['suosikki']}, {p100(heikoin['suosikin_tn'])} %"]
+    if auki:
+        t = min(auki, key=lambda x: x["suosikin_tn"])
+        l.append(f"- **Tasaisin kohde:** {t['kohde']}. {t['ottelu']} – mikään merkki ei ylitä {p100(t['suosikin_tn'])} %")
+    l.append(f"- **Kaikki {len(var)} varmaa osuvat:** {pp} %")
+    erot = []
+    for x in K:
+        if not x["kertoimet"]: continue
+        for m in "1X2":
+            d = 100 * (x["peli"][m] - x["markkina"][m])
+            if abs(d) >= 4: erot.append((abs(d), x, m, d))
+    erot.sort(key=lambda e: -e[0])
+    if erot:
+        t = ["", "**Veikkaajat vs. kertoimet** – suurimmat poikkeamat", "",
+             "| Kohde | Merkki | Veikkaajat | Kertoimet | Ero |", "|---|---|---|---|---|"]
+        for _, x, m, d in erot[:5]:
+            t.append(f"| {x['kohde']}. {x['ottelu']} | {m} | {p100(x['peli'][m])} % | {p100(x['markkina'][m])} % | {d:+.0f} %-yks. |")
+        l += t
+    return "\n".join(l)
 
 
 def ai_teksti(data, did, uusi=False, vaihe=""):
@@ -221,8 +244,8 @@ def postaus(did, ai=True, uusi=False):
                 f"Tämä on lauantain lukittu versio.\n")
     else:
         tila = ""
-    ai_osio = (f"{teksti}\n\n*Analyysin kirjoitti paikallinen kielimalli `{malli}` koodin laskemista faktoista. "
-               f"Kyse on tutkimuskokeesta, ei pelivinkistä.*"
+    ai_osio = (f"{teksti}\n\n<small>Ingressin kirjoitti paikallinen kielimalli `{malli}` koodin laskemista faktoista. "
+               f"Kyse on tutkimuskokeesta, ei pelivinkistä.</small>"
                if teksti else "*Tälle kierrokselle ei ole vielä tekoälyanalyysiä.*")
 
     rivit = [f"| {x['kohde']} | {x['ottelu']} | {pct(x['markkina']['1'])} / {pct(x['markkina']['X'])} / {pct(x['markkina']['2'])} "
@@ -250,6 +273,10 @@ slug: kierros-{did}
 {ai_osio}
 
 <!-- more -->
+
+## Kierros lyhyesti
+
+{kooste(a)}
 
 ## Kohteet
 
