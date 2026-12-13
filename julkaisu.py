@@ -9,7 +9,7 @@ Vakiolabra – blogijulkaisu. Lukee data/-kansion (kopio kappyra.py:n loki/-tied
 Postaukset: docs/blog/posts/.  Tekoälyn teksti talletetaan data/analyysi/, joten sunnuntain tulospäivitys
 ei kirjoita lauantain analyysiä uudelleen.
 
-Paikallinen malli (Ollama):  OLLAMA_URL (oletus http://localhost:11434), OLLAMA_MODEL (oletus gemma3:12b)
+Paikallinen malli (Ollama):  OLLAMA_URL (oletus http://localhost:11434), OLLAMA_MODEL (oletus gemma4:12b)
 Periaate: kaikki luvut tulevat koodista; malli kirjoittaa vain sanallisen tulkinnan annetusta datasta.
 """
 import os, sys, json, re, time, datetime as dt
@@ -20,7 +20,7 @@ LOKI = os.environ.get("KAPPYRA_DATA", os.path.join(BASE, "data"))
 POSTS = os.path.join(BASE, "docs", "blog", "posts")
 ANALYYSI = os.path.join(LOKI, "analyysi")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:12b")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma4:12b")
 M = "1X2"
 
 
@@ -86,7 +86,8 @@ def faktat(a):
     nimi = lambda x: {"1": f"kotivoitto ({x['koti']})", "X": "tasapeli", "2": f"vierasvoitto ({x['vieras']})"}[x["suosikki"]]
     pp_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
     vahvin = max(var, key=lambda x: x["suosikin_tn"]); heikoin = min(var, key=lambda x: x["suosikin_tn"])
-    tasaisin = min(auki, key=lambda x: x["suosikin_tn"]) if auki else None
+    auki_k = [x for x in auki if x["kertoimet"]]        # ilman kertoimia todennäköisyydet ovat oletusarvoja
+    tasaisin = min(auki_k, key=lambda x: x["suosikin_tn"]) if auki_k else None
     yleis = [f"Kierroksella on {len(var)} varmaa ja {len(auki)} avointa kohdetta.",
              f"Vahvin varma on kohde {vahvin['kohde']} {vahvin['ottelu']}: {nimi(vahvin)}, todennäköisyys {p100(vahvin['suosikin_tn'])} %.",
              f"Heikoin varma on kohde {heikoin['kohde']} {heikoin['ottelu']}: {nimi(heikoin)}, todennäköisyys {p100(heikoin['suosikin_tn'])} %.",
@@ -138,8 +139,9 @@ def kooste(a):
     pp = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
     l = [f"- **Vahvin varma:** {vahvin['kohde']}. {vahvin['ottelu']} – merkki {vahvin['suosikki']}, {p100(vahvin['suosikin_tn'])} %",
          f"- **Heikoin varma:** {heikoin['kohde']}. {heikoin['ottelu']} – merkki {heikoin['suosikki']}, {p100(heikoin['suosikin_tn'])} %"]
-    if auki:
-        t = min(auki, key=lambda x: x["suosikin_tn"])
+    auki_k = [x for x in auki if x["kertoimet"]]
+    if auki_k:
+        t = min(auki_k, key=lambda x: x["suosikin_tn"])
         l.append(f"- **Tasaisin kohde:** {t['kohde']}. {t['ottelu']} – mikään merkki ei ylitä {p100(t['suosikin_tn'])} %")
     l.append(f"- **Kaikki {len(var)} varmaa osuvat:** {pp} %")
     erot = []
