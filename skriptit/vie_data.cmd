@@ -7,7 +7,7 @@ set REPO=C:\Git\vakiolabra
 
 cd /d %REPO% || exit /b 1
 git pull --quiet
-robocopy "%KAPPYRA%\loki" "%REPO%\data" kohteet_*.csv lukitukset.csv tulokset.csv /NJH /NJS /NP >nul
+robocopy "%KAPPYRA%\loki" "%REPO%\data" kohteet_*.csv ennakko_*.csv lukitukset.csv tulokset.csv /NJH /NJS /NP >nul
 git add data
 git diff --cached --quiet && (echo Ei uutta dataa. & exit /b 0)
 git commit -m "Data %date% %time:~0,5%"

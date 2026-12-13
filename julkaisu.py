@@ -12,7 +12,7 @@ ei kirjoita lauantain analyysiä uudelleen.
 Paikallinen malli (Ollama):  OLLAMA_URL (oletus http://localhost:11434), OLLAMA_MODEL (oletus gemma3:12b)
 Periaate: kaikki luvut tulevat koodista; malli kirjoittaa vain sanallisen tulkinnan annetusta datasta.
 """
-import os, sys, json, datetime as dt
+import os, sys, json, re, time, datetime as dt
 import numpy as np, pandas as pd, requests
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -29,22 +29,30 @@ def pct(x): return f"{100 * x:.0f} %"
 
 # ---------- data ----------
 def lue_kierros(did):
-    k = pd.read_csv(os.path.join(LOKI, f"kohteet_{did}.csv"))
-    luk = pd.read_csv(os.path.join(LOKI, "lukitukset.csv"))
-    luk = luk[luk.draw_id == did]
-    if luk.empty: raise SystemExit(f"Kierrosta {did} ei löydy lukitukset.csv:stä.")
-    # todennäköisyys: markkina, jos saatavilla; muuten yhdistelmämalli; muuten Elo
-    P = []
-    for r in k.itertuples():
-        if bool(r.markkina): P.append([r.mk1, r.mkX, r.mk2])
-        elif not pd.isna(getattr(r, "yhd1", np.nan)): P.append([r.yhd1, r.yhdX, r.yhd2])
-        else: P.append([r.elo1, r.eloX, r.elo2])
+    """Palauttaa (k, luk, P, pop, markkina-lippu, ennakko). Lukittu data (kohteet_*.csv) ensisijaisesti,
+    muuten perjantain ennakko (ennakko_*.csv), joka ei ole lukitus."""
+    kf, ef = os.path.join(LOKI, f"kohteet_{did}.csv"), os.path.join(LOKI, f"ennakko_{did}.csv")
+    ennakko = pd.read_csv(ef) if os.path.exists(ef) else None
+    if os.path.exists(kf):
+        k = pd.read_csv(kf)
+        luk = pd.read_csv(os.path.join(LOKI, "lukitukset.csv")); luk = luk[luk.draw_id == did]
+        if luk.empty: raise SystemExit(f"Kierrosta {did} ei löydy lukitukset.csv:stä.")
+        P = []
+        for r in k.itertuples():                   # markkina, jos saatavilla; muuten yhdistelmämalli; muuten Elo
+            if bool(r.markkina): P.append([r.mk1, r.mkX, r.mk2])
+            elif not pd.isna(getattr(r, "yhd1", np.nan)): P.append([r.yhd1, r.yhdX, r.yhd2])
+            else: P.append([r.elo1, r.eloX, r.elo2])
+    elif ennakko is not None:
+        k, luk = ennakko, None
+        P = k[["mk1", "mkX", "mk2"]].to_numpy(float).tolist()
+    else:
+        raise SystemExit(f"Kierrokselle {did} ei löydy kohteet- eikä ennakkotiedostoa.")
     P = np.array(P, float); P /= P.sum(1, keepdims=True)
     pop = k[["peli1", "peliX", "peli2"]].to_numpy(float)
-    return k, luk, P, pop
+    return k, luk, P, pop, k.markkina.astype(bool).to_numpy(), ennakko
 
 
-def analysoi(k, P, pop):
+def analysoi(k, P, pop, mk_lippu=None):
     fav = P.argmax(1); pf = P.max(1)
     varmat = set(np.argsort(-pf)[:7].tolist())
     pohja = [M[fav[i]] if i in varmat else "1X2" for i in range(13)]
@@ -54,7 +62,8 @@ def analysoi(k, P, pop):
         ero = pop[i] - P[i]                        # + = kansa pelaa enemmän kuin markkina
         j = int(np.argmax(np.abs(ero)))
         kohteet.append(dict(
-            kohde=i + 1, ottelu=f"{r.koti} – {r.vieras}",
+            kohde=i + 1, ottelu=f"{r.koti} – {r.vieras}", koti=r.koti, vieras=r.vieras,
+            kertoimet=bool(mk_lippu[i]) if mk_lippu is not None else True,
             markkina={M[x]: round(float(P[i, x]), 3) for x in range(3)},
             peli={M[x]: round(float(pop[i, x]), 3) for x in range(3)},
             suosikki=M[fav[i]], suosikin_tn=round(float(pf[i]), 3),
@@ -66,26 +75,70 @@ def analysoi(k, P, pop):
 
 
 # ---------- Ollama ----------
-PROMPT = """Olet suomalainen jalkapallodata-analyytikko. Kirjoita lyhyt blogianalyysi Vakio-kierroksesta
-alla olevan JSON-datan perusteella.
+def p100(x): return f"{100 * x:.0f}"
+
+def merkki_teksti(x, m):
+    return {"1": f"merkkiä 1 ({x['koti']} voittaa)", "X": "merkkiä X (tasapeli)", "2": f"merkkiä 2 ({x['vieras']} voittaa)"}[m]
+
+def faktat(a):
+    """Koodi tekee tulkinnan valmiiksi: suunnat, vahvuudet ja erot. Kielimalli vain muotoilee nämä tekstiksi."""
+    K = a["kohteet"]; var = [x for x in K if x["rooli"] == "varma"]; auki = [x for x in K if x["rooli"] == "auki"]
+    nimi = lambda x: {"1": f"kotivoitto ({x['koti']})", "X": "tasapeli", "2": f"vierasvoitto ({x['vieras']})"}[x["suosikki"]]
+    pp_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
+    vahvin = max(var, key=lambda x: x["suosikin_tn"]); heikoin = min(var, key=lambda x: x["suosikin_tn"])
+    tasaisin = min(auki, key=lambda x: x["suosikin_tn"]) if auki else None
+    yleis = [f"Kierroksella on {len(var)} varmaa ja {len(auki)} avointa kohdetta.",
+             f"Vahvin varma on kohde {vahvin['kohde']} {vahvin['ottelu']}: {nimi(vahvin)}, todennäköisyys {p100(vahvin['suosikin_tn'])} %.",
+             f"Heikoin varma on kohde {heikoin['kohde']} {heikoin['ottelu']}: {nimi(heikoin)}, todennäköisyys {p100(heikoin['suosikin_tn'])} %.",
+             f"Kaikki varmat osuvat yhtä aikaa noin {pp_txt} %:n todennäköisyydellä."]
+    if tasaisin:
+        yleis.append(f"Tasaisin avoin kohde on {tasaisin['kohde']} {tasaisin['ottelu']}: yhdenkään merkin todennäköisyys "
+                     f"ei ole yli {p100(tasaisin['suosikin_tn'])} %.")
+    erot = []
+    for x in K:
+        if not x["kertoimet"]: continue
+        for m in "1X2":
+            pp = 100 * (x["peli"][m] - x["markkina"][m])
+            if abs(pp) >= 4: erot.append((abs(pp), x, m, pp))
+    erot.sort(key=lambda e: -e[0]); ero_l = []
+    for _, x, m, pp in erot[:3]:
+        suunta = "enemmän" if pp > 0 else "vähemmän"
+        ero_l.append(f"Kohteessa {x['kohde']} {x['ottelu']} veikkaajat pelaavat {merkki_teksti(x, m)} {abs(pp):.0f} "
+                     f"prosenttiyksikköä {suunta} kuin kertoimet antavat aihetta (pelijakauma {p100(x['peli'][m])} %, "
+                     f"kertoimien mukaan {p100(x['markkina'][m])} %).")
+    if not ero_l: ero_l = ["Veikkaajien pelijakauma vastaa kaikissa kohteissa melko tarkasti kertoimia."]
+    puuttuu = [str(x["kohde"]) for x in K if not x["kertoimet"]]
+    if puuttuu: ero_l.append(f"Kohteisiin {', '.join(puuttuu)} ei löytynyt kertoimia, joten niiden arvio on epävarmempi.")
+    return yleis, ero_l
+
+
+PROMPT = """Kirjoita lyhyt suomenkielinen blogiteksti Vakio-kierroksesta. Käytä VAIN alla olevia faktoja.
 
 Säännöt:
-- Kirjoita suomeksi, 3 kappaletta, yhteensä 120–200 sanaa. Ei otsikoita, ei luetteloita.
-- Käytä VAIN datassa olevia lukuja. Älä keksi tuloksia, loukkaantumisia, sarjatilanteita tai muuta taustaa.
-- Kappale 1: kierroksen yleiskuva (kuinka vahvoja varmat ovat, kuinka tasaisia avoimet kohteet).
-- Kappale 2: 2–3 kiinnostavinta kohdetta, erityisesti joissa pelaajien pelijakauma poikkeaa markkinasta
-  (kenttä suurin_ero; positiivinen = kansa pelaa merkkiä enemmän kuin kertoimet antavat aihetta).
-- Kappale 3: yhden lauseen muistutus, että kyse on tutkimuskokeesta eikä voittavasta menetelmästä.
+- Kaksi kappaletta, yhteensä 90–150 sanaa. Ei otsikoita, ei luetteloita.
+- Kappale 1 kertoo YLEISKUVAN faktat, kappale 2 kertoo EROT-faktat.
+- Älä muuta yhtään lukua, joukkueen nimeä tai suuntaa (enemmän/vähemmän). Älä lisää mitään uutta tietoa,
+  kuten sarjatilanteita, pelaajia, loukkaantumisia tai arvioita joukkueiden vahvuudesta.
+- Kirjoita faktat omin sanoin luontevaksi tekstiksi. Vaihtele lauserakenteita äläkä toista samaa ilmausta
+  peräkkäisissä lauseissa. Jätä sulkumerkinnät pois ja kirjoita esimerkiksi "Wolverhamptonin kotivoitto".
+- Kaikkia sulkeissa olevia lukuja ei tarvitse toistaa; ota mukaan ne, jotka tekevät tekstistä selkeän.
+- Älä tee omia johtopäätöksiä tai selityksiä faktoista. Kerro vain, mitä faktoissa lukee.
+- Veikkaajat tarkoittaa Vakion pelaajia, ei jalkapalloilijoita eikä joukkueita.
+- Sanasto: kotijoukkue, vierasjoukkue, tasapeli, varma, avoin kohde, veikkaajat, pelijakauma, kertoimet.
 - Älä kehota pelaamaan tai lyömään vetoa. Asiallinen, rauhallinen sävy.
 
-DATA:
-{data}
+YLEISKUVA:
+{yleis}
+
+EROT:
+{erot}
 """
 
 
-def ai_teksti(data, did, uusi=False):
-    """Palauttaa (teksti, malli). Valmis analyysi luetaan tiedostosta; uusi kirjoitetaan vain tarvittaessa."""
-    fn = os.path.join(ANALYYSI, f"analyysi_{did}.md")
+def ai_teksti(data, did, uusi=False, vaihe=""):
+    """Palauttaa (teksti, malli). Valmis analyysi luetaan tiedostosta; uusi kirjoitetaan vain tarvittaessa.
+    Perjantain ennakolla on oma tiedostonsa, joten lauantain lukitukselle kirjoitetaan tuore analyysi."""
+    fn = os.path.join(ANALYYSI, f"analyysi_{did}{vaihe}.md")
     if os.path.exists(fn) and not uusi:
         rivit = open(fn, encoding="utf-8").read().split("\n", 1)
         return rivit[1].strip(), rivit[0].replace("malli:", "").strip()
@@ -97,16 +150,41 @@ def ai_teksti(data, did, uusi=False):
     return None, None
 
 
+def tarkista_luvut(teksti, sallitut):
+    """Palauttaa tekstin luvut, joita ei ole faktoissa (mahdolliset keksityt luvut)."""
+    norm = lambda t: t.replace(",", ".")
+    ok = {norm(x) for x in re.findall(r"\d+(?:[.,]\d+)?", sallitut)}
+    return sorted({x for x in re.findall(r"\d+(?:[.,]\d+)?", teksti) if norm(x) not in ok})
+
+
 def _ollama(data):
-    try:
-        r = requests.post(f"{OLLAMA_URL}/api/generate", timeout=600, json=dict(
-            model=OLLAMA_MODEL, prompt=PROMPT.format(data=json.dumps(data, ensure_ascii=False, indent=1)),
-            stream=False, options=dict(temperature=0.3)))
-        r.raise_for_status()
-        return r.json()["response"].strip()
-    except Exception as e:
-        print(f"HUOM: Ollama-analyysi epäonnistui ({e}); postaus tehdään ilman sanallista analyysiä.")
+    """Kutsuu paikallista mallia. Ajattelevilta malleilta (esim. qwen3.5) pyydetään vastaus ilman ajatteluvaihetta;
+    jos malli ei tue asetusta, yritetään ilman sitä. Mahdollinen <think>-osuus siivotaan pois."""
+    yleis, erot = faktat(data)
+    prompt = PROMPT.format(yleis="\n".join("- " + f for f in yleis), erot="\n".join("- " + f for f in erot))
+    t0 = time.time()
+    print(f"Ollama ({OLLAMA_MODEL}) kirjoittaa analyysiä kierrokselle {data.get('kierros')} …", flush=True)
+    for think in (False, None):
+        body = dict(model=OLLAMA_MODEL, prompt=prompt, stream=False, options=dict(temperature=0.3, num_predict=800))
+        if think is not None: body["think"] = think
+        try:
+            r = requests.post(f"{OLLAMA_URL}/api/generate", timeout=1800, json=body)
+            if r.status_code == 404:
+                print(f"HUOM: mallia '{OLLAMA_MODEL}' ei löydy (tarkista OLLAMA_MODEL ja 'ollama list')."); return None
+            if r.status_code == 400 and think is not None: continue          # malli ei tue think-asetusta
+            r.raise_for_status()
+            teksti = re.sub(r"<think>.*?</think>", "", r.json().get("response", ""), flags=re.S).strip()
+            if teksti:
+                print(f"  valmis {time.time() - t0:.0f} s, {len(teksti.split())} sanaa")
+                vieraat = tarkista_luvut(teksti, "\n".join(yleis + erot))
+                if vieraat: print(f"  VAROITUS: tekstissä lukuja, joita ei ole faktoissa: {', '.join(vieraat)} – tarkista analyysi.")
+                return teksti
+            print("HUOM: malli palautti tyhjän vastauksen.")
+            if think is not None: continue
+        except Exception as e:
+            print(f"HUOM: Ollama-analyysi epäonnistui ({e}).")
         return None
+    return None
 
 
 # ---------- postaus ----------
@@ -123,18 +201,39 @@ def tulos_osio(did):
 
 
 def postaus(did, ai=True, uusi=False):
-    k, luk, P, pop = lue_kierros(did)
-    a = analysoi(k, P, pop)
-    pvm = str(luk.pvm.iloc[0]); viikko = int(luk.viikko.iloc[0]); ryhma = luk.ryhma.iloc[0]
-    teksti, malli = ai_teksti(dict(kierros=did, pvm=pvm, **a), did, uusi) if ai else (None, None)
-    ai_osio = (f"{teksti}\n\n*Analyysin kirjoitti paikallinen kielimalli `{malli}`. Luvut tulevat suoraan datasta.*"
+    k, luk, P, pop, mk, ennakko = lue_kierros(did)
+    a = analysoi(k, P, pop, mk)
+    on_ennakko = luk is None
+    lahde = ennakko if on_ennakko else luk
+    pvm = str(lahde.pvm.iloc[0]); viikko = int(lahde.viikko.iloc[0])
+    teksti, malli = ai_teksti(dict(kierros=did, pvm=pvm, **a), did, uusi, "_ennakko" if on_ennakko else "") if ai else (None, None)
+    if on_ennakko:
+        e = ennakko.iloc[0]; vaihto = f"{e.pelivaihto_eur:,.0f}".replace(",", " ")
+        tila = (f'!!! info "Ennakko {dt.datetime.fromisoformat(e.luotu):%d.%m. klo %H.%M} – ei vielä lukittu"\n'
+                f"    Tämä on perjantain ennakko. Lopullinen ennuste lukitaan lauantaina, ja postaus päivittyy silloin.\n"
+                f"    Pelivaihto ennakon hetkellä oli {vaihto} €, joten pelijakauma voi vielä muuttua."
+                f" Kierros sulkeutuu {e.sulkeutuu}.\n")
+    elif ennakko is not None:
+        e = ennakko.iloc[0]
+        tila = (f'!!! success "Lukittu"\n    Ennakko julkaistiin {dt.datetime.fromisoformat(e.luotu):%d.%m. klo %H.%M}. '
+                f"Tämä on lauantain lukittu versio.\n")
+    else:
+        tila = ""
+    ai_osio = (f"{teksti}\n\n*Analyysin kirjoitti paikallinen kielimalli `{malli}` koodin laskemista faktoista. "
+               f"Kyse on tutkimuskokeesta, ei pelivinkistä.*"
                if teksti else "*Tälle kierrokselle ei ole vielä tekoälyanalyysiä.*")
 
     rivit = [f"| {x['kohde']} | {x['ottelu']} | {pct(x['markkina']['1'])} / {pct(x['markkina']['X'])} / {pct(x['markkina']['2'])} "
              f"| {pct(x['peli']['1'])} / {pct(x['peli']['X'])} / {pct(x['peli']['2'])} | {x['suosikki']} | {x['rooli']} |"
              for x in a["kohteet"]]
     p_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
-    sha = "\n".join(f"| {r.ryhma} | {r.lukittu} | `{r.sha256[:16]}…` |" for r in luk.itertuples())
+    if on_ennakko:
+        lukitus_osio = "## Lukitukset\n\nEnnusteita ei ole vielä lukittu. Lukitukset ja niiden SHA-256-tiivisteet lisätään lauantaina.\n"
+    else:
+        sha = "\n".join(f"| {r.ryhma} | {r.lukittu} | `{r.sha256[:16]}…` |" for r in luk.itertuples())
+        lukitus_osio = (f"## Lukitukset\n\nEnnusteet lukittiin ennen kierroksen sulkeutumista. SHA-256-tiiviste todistaa, "
+                        f"ettei lukitustiedostoa ole muutettu jälkikäteen.\nAnalyysiryhmä: {luk.ryhma.iloc[0]}.\n\n"
+                        f"| Variantti | Lukittu | SHA-256 |\n|---|---|---|\n{sha}\n")
 
     md = f"""---
 date: {pvm}
@@ -145,6 +244,7 @@ slug: kierros-{did}
 
 # Lauantaivakio, viikko {viikko} ({dt.date.fromisoformat(pvm):%d.%m.%Y})
 
+{tila}
 {ai_osio}
 
 <!-- more -->
@@ -161,15 +261,7 @@ slug: kierros-{did}
 – kaikki varmat osuvat todennäköisyydellä {p_txt} %.
 
 {tulos_osio(did)}
-## Lukitukset
-
-Ennusteet lukittiin ennen kierroksen sulkeutumista. SHA-256-tiiviste todistaa, ettei lukitustiedostoa ole muutettu jälkikäteen.
-Analyysiryhmä: {ryhma}.
-
-| Variantti | Lukittu | SHA-256 |
-|---|---|---|
-{sha}
-
+{lukitus_osio}
 ---
 *Vakiolabra on kokeellinen tutkimusprojekti, ei voittava pelimenetelmä. Rahapelit ovat aina tappiollisia
 pitkällä aikavälillä. Pelaa vain viihteeksi ja summilla, joihin sinulla on varaa. Apua: Peluuri, 0800 100 101.*
@@ -183,10 +275,11 @@ pitkällä aikavälillä. Pelaa vain viihteeksi ja summilla, joihin sinulla on v
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    luk = pd.read_csv(os.path.join(LOKI, "lukitukset.csv"))
-    if args and args[0] == "kaikki":
-        ids = sorted(d for d in set(luk.draw_id) if os.path.exists(os.path.join(LOKI, f"kohteet_{d}.csv")))
-    else:
-        ids = [int(args[0]) if args else int(luk.draw_id.max())]
+    tiedostot = os.listdir(LOKI) if os.path.isdir(LOKI) else []
+    kaikki_ids = sorted({int(re.match(r"(?:kohteet|ennakko)_(\d+)\.csv$", f).group(1)) for f in tiedostot
+                         if re.match(r"(?:kohteet|ennakko)_(\d+)\.csv$", f)})
+    if not kaikki_ids: raise SystemExit("data-kansiossa ei ole kohteet- tai ennakkotiedostoja.")
+    if args and args[0] == "kaikki": ids = kaikki_ids
+    else: ids = [int(args[0]) if args else kaikki_ids[-1]]
     for did in ids:
         postaus(int(did), ai="--ei-ai" not in sys.argv, uusi="--uusi-ai" in sys.argv)
