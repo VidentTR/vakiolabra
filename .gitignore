@@ -1,0 +1,12 @@
+# MkDocsin rakentama sivu (GitHub Actions rakentaa sen itse)
+site/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Salaisuudet: älä koskaan vie avaimia repoon
+.env
+*.key

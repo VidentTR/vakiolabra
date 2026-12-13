@@ -1,0 +1,192 @@
+"""
+Vakiolabra – blogijulkaisu. Lukee data/-kansion (kopio kappyra.py:n loki/-tiedostoista) ja kirjoittaa postaukset.
+
+  python julkaisu.py                 -> uusin lukittu kierros
+  python julkaisu.py 100584          -> tietty kierros
+  python julkaisu.py kaikki          -> kaikki kierrokset, joille löytyy kohteet_*.csv
+  lisävalitsimet:  --ei-ai  (ilman Ollamaa)   --uusi-ai  (kirjoita analyysi uudelleen)
+
+Postaukset: docs/blog/posts/.  Tekoälyn teksti talletetaan data/analyysi/, joten sunnuntain tulospäivitys
+ei kirjoita lauantain analyysiä uudelleen.
+
+Paikallinen malli (Ollama):  OLLAMA_URL (oletus http://localhost:11434), OLLAMA_MODEL (oletus gemma3:12b)
+Periaate: kaikki luvut tulevat koodista; malli kirjoittaa vain sanallisen tulkinnan annetusta datasta.
+"""
+import os, sys, json, datetime as dt
+import numpy as np, pandas as pd, requests
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+LOKI = os.environ.get("KAPPYRA_DATA", os.path.join(BASE, "data"))
+POSTS = os.path.join(BASE, "docs", "blog", "posts")
+ANALYYSI = os.path.join(LOKI, "analyysi")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:12b")
+M = "1X2"
+
+
+def pct(x): return f"{100 * x:.0f} %"
+
+
+# ---------- data ----------
+def lue_kierros(did):
+    k = pd.read_csv(os.path.join(LOKI, f"kohteet_{did}.csv"))
+    luk = pd.read_csv(os.path.join(LOKI, "lukitukset.csv"))
+    luk = luk[luk.draw_id == did]
+    if luk.empty: raise SystemExit(f"Kierrosta {did} ei löydy lukitukset.csv:stä.")
+    # todennäköisyys: markkina, jos saatavilla; muuten yhdistelmämalli; muuten Elo
+    P = []
+    for r in k.itertuples():
+        if bool(r.markkina): P.append([r.mk1, r.mkX, r.mk2])
+        elif not pd.isna(getattr(r, "yhd1", np.nan)): P.append([r.yhd1, r.yhdX, r.yhd2])
+        else: P.append([r.elo1, r.eloX, r.elo2])
+    P = np.array(P, float); P /= P.sum(1, keepdims=True)
+    pop = k[["peli1", "peliX", "peli2"]].to_numpy(float)
+    return k, luk, P, pop
+
+
+def analysoi(k, P, pop):
+    fav = P.argmax(1); pf = P.max(1)
+    varmat = set(np.argsort(-pf)[:7].tolist())
+    pohja = [M[fav[i]] if i in varmat else "1X2" for i in range(13)]
+    p_pohja = float(np.prod([pf[i] for i in varmat]))
+    kohteet = []
+    for i, r in enumerate(k.itertuples()):
+        ero = pop[i] - P[i]                        # + = kansa pelaa enemmän kuin markkina
+        j = int(np.argmax(np.abs(ero)))
+        kohteet.append(dict(
+            kohde=i + 1, ottelu=f"{r.koti} – {r.vieras}",
+            markkina={M[x]: round(float(P[i, x]), 3) for x in range(3)},
+            peli={M[x]: round(float(pop[i, x]), 3) for x in range(3)},
+            suosikki=M[fav[i]], suosikin_tn=round(float(pf[i]), 3),
+            rooli="varma" if i in varmat else "auki",
+            vahvuus="vahva" if pf[i] >= 0.65 else ("kohtalainen" if pf[i] >= 0.55 else "heikko"),
+            suurin_ero=dict(merkki=M[j], peli_miinus_markkina_pp=round(100 * float(ero[j]), 1))))
+    return dict(rivi=" ".join(M[x] for x in fav), pohja=" ".join(pohja), pohja_rivit=3 ** pohja.count("1X2"),
+                p_pohja=round(p_pohja, 4), kohteet=kohteet)
+
+
+# ---------- Ollama ----------
+PROMPT = """Olet suomalainen jalkapallodata-analyytikko. Kirjoita lyhyt blogianalyysi Vakio-kierroksesta
+alla olevan JSON-datan perusteella.
+
+Säännöt:
+- Kirjoita suomeksi, 3 kappaletta, yhteensä 120–200 sanaa. Ei otsikoita, ei luetteloita.
+- Käytä VAIN datassa olevia lukuja. Älä keksi tuloksia, loukkaantumisia, sarjatilanteita tai muuta taustaa.
+- Kappale 1: kierroksen yleiskuva (kuinka vahvoja varmat ovat, kuinka tasaisia avoimet kohteet).
+- Kappale 2: 2–3 kiinnostavinta kohdetta, erityisesti joissa pelaajien pelijakauma poikkeaa markkinasta
+  (kenttä suurin_ero; positiivinen = kansa pelaa merkkiä enemmän kuin kertoimet antavat aihetta).
+- Kappale 3: yhden lauseen muistutus, että kyse on tutkimuskokeesta eikä voittavasta menetelmästä.
+- Älä kehota pelaamaan tai lyömään vetoa. Asiallinen, rauhallinen sävy.
+
+DATA:
+{data}
+"""
+
+
+def ai_teksti(data, did, uusi=False):
+    """Palauttaa (teksti, malli). Valmis analyysi luetaan tiedostosta; uusi kirjoitetaan vain tarvittaessa."""
+    fn = os.path.join(ANALYYSI, f"analyysi_{did}.md")
+    if os.path.exists(fn) and not uusi:
+        rivit = open(fn, encoding="utf-8").read().split("\n", 1)
+        return rivit[1].strip(), rivit[0].replace("malli:", "").strip()
+    teksti = _ollama(data)
+    if teksti:
+        os.makedirs(ANALYYSI, exist_ok=True)
+        with open(fn, "w", encoding="utf-8") as f: f.write(f"malli: {OLLAMA_MODEL}\n{teksti}\n")
+        return teksti, OLLAMA_MODEL
+    return None, None
+
+
+def _ollama(data):
+    try:
+        r = requests.post(f"{OLLAMA_URL}/api/generate", timeout=600, json=dict(
+            model=OLLAMA_MODEL, prompt=PROMPT.format(data=json.dumps(data, ensure_ascii=False, indent=1)),
+            stream=False, options=dict(temperature=0.3)))
+        r.raise_for_status()
+        return r.json()["response"].strip()
+    except Exception as e:
+        print(f"HUOM: Ollama-analyysi epäonnistui ({e}); postaus tehdään ilman sanallista analyysiä.")
+        return None
+
+
+# ---------- postaus ----------
+def tulos_osio(did):
+    T = os.path.join(LOKI, "tulokset.csv")
+    if not os.path.exists(T): return ""
+    t = pd.read_csv(T); t = t[t.draw_id == did]
+    if t.empty: return ""
+    s = ["## Tulokset", "", f"Oikea rivi: **{' '.join(t.oikea_rivi.iloc[0])}**", "",
+         "| Variantti | Paras | 12 oikein | 11 oikein | 10 oikein | Panos | Palautus |", "|---|---|---|---|---|---|---|"]
+    for r in t.itertuples():
+        s.append(f"| {r.variantti} | {r.paras} | {r.n12} | {r.n11} | {r.n10} | {r.panos_eur:.2f} € | {r.palautus_eur:.2f} € |")
+    return "\n".join(s) + "\n"
+
+
+def postaus(did, ai=True, uusi=False):
+    k, luk, P, pop = lue_kierros(did)
+    a = analysoi(k, P, pop)
+    pvm = str(luk.pvm.iloc[0]); viikko = int(luk.viikko.iloc[0]); ryhma = luk.ryhma.iloc[0]
+    teksti, malli = ai_teksti(dict(kierros=did, pvm=pvm, **a), did, uusi) if ai else (None, None)
+    ai_osio = (f"{teksti}\n\n*Analyysin kirjoitti paikallinen kielimalli `{malli}`. Luvut tulevat suoraan datasta.*"
+               if teksti else "*Tälle kierrokselle ei ole vielä tekoälyanalyysiä.*")
+
+    rivit = [f"| {x['kohde']} | {x['ottelu']} | {pct(x['markkina']['1'])} / {pct(x['markkina']['X'])} / {pct(x['markkina']['2'])} "
+             f"| {pct(x['peli']['1'])} / {pct(x['peli']['X'])} / {pct(x['peli']['2'])} | {x['suosikki']} | {x['rooli']} |"
+             for x in a["kohteet"]]
+    p_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
+    sha = "\n".join(f"| {r.ryhma} | {r.lukittu} | `{r.sha256[:16]}…` |" for r in luk.itertuples())
+
+    md = f"""---
+date: {pvm}
+categories:
+  - Kierrokset
+slug: kierros-{did}
+---
+
+# Lauantaivakio, viikko {viikko} ({dt.date.fromisoformat(pvm):%d.%m.%Y})
+
+{ai_osio}
+
+<!-- more -->
+
+## Kohteet
+
+| # | Ottelu | Markkina 1/X/2 | Pelijakauma 1/X/2 | Suosikki | Rooli |
+|---|---|---|---|---|---|
+{chr(10).join(rivit)}
+
+**Todennäköisin rivi:** {a['rivi']}
+
+**Järjestelmäpohja** (7 varmaa + 6 auki, {a['pohja_rivit']} riviä): {a['pohja']}
+– kaikki varmat osuvat todennäköisyydellä {p_txt} %.
+
+{tulos_osio(did)}
+## Lukitukset
+
+Ennusteet lukittiin ennen kierroksen sulkeutumista. SHA-256-tiiviste todistaa, ettei lukitustiedostoa ole muutettu jälkikäteen.
+Analyysiryhmä: {ryhma}.
+
+| Variantti | Lukittu | SHA-256 |
+|---|---|---|
+{sha}
+
+---
+*Vakiolabra on kokeellinen tutkimusprojekti, ei voittava pelimenetelmä. Rahapelit ovat aina tappiollisia
+pitkällä aikavälillä. Pelaa vain viihteeksi ja summilla, joihin sinulla on varaa. Apua: Peluuri, 0800 100 101.*
+"""
+    os.makedirs(POSTS, exist_ok=True)
+    fn = os.path.join(POSTS, f"{pvm}-kierros-{did}.md")
+    with open(fn, "w", encoding="utf-8") as f: f.write(md)
+    print(f"Postaus kirjoitettu: {fn}" + ("" if teksti else "  (ilman sanallista analyysiä)"))
+    return fn
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    luk = pd.read_csv(os.path.join(LOKI, "lukitukset.csv"))
+    if args and args[0] == "kaikki":
+        ids = sorted(d for d in set(luk.draw_id) if os.path.exists(os.path.join(LOKI, f"kohteet_{d}.csv")))
+    else:
+        ids = [int(args[0]) if args else int(luk.draw_id.max())]
+    for did in ids:
+        postaus(int(did), ai="--ei-ai" not in sys.argv, uusi="--uusi-ai" in sys.argv)
