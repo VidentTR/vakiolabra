@@ -1,0 +1,2 @@
+malli: gemma4:12b
+Tämä kierros tarjoaa sekoituksen selkeitä varmuuksia ja haastavia avoimia kohteita, joista kaikkein tasaisin on Readingin ja Leicesterin välinen kohtaaminen. Vaikka kaikki varmat osuvat yhtä aikaa vain noin 2,8 prosentilla, kiinnostavinta on Derbyn ja Lincolnin kohdalla näkyvä suuri ero veikkaajien suosinnassa ja kertoimien antamaan todennäköisyyteen. Kierroksen vaikeusasteen nostavat erityisesti ne kohteet, joista ei löytynyt kertoimia.
