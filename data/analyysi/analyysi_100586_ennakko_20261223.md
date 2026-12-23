@@ -1,0 +1,2 @@
+malli: gemma4:12b
+Tämä Vakio-kierros tarjoaa sekoituksen varmuutta ja haastavia avoimia kohteita, joissa vedonlyöntiasiantuntijoiden ja kertoimien välillä on selkeitä eroja. Kiinnostavin havainto löytyy Stoke–Wrexham-kohteesta, jossa veikkaajat suosivat selvästi enemmän kotivoittoa kuin kertoimet antaisivat ymmärtää. Vaikka kierroksella on useita varmoja kohteita, kaikkien varmien samanaikainen osuminen on tilastollisesti harvinaista.
