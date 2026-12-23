@@ -234,7 +234,14 @@ def postaus(did, ai=True, uusi=False):
     # ennakolla oma analyysi jokaiselle ennakkopäivälle (esim. ke ja pe), lukitulla oma
     vaihe = f"_ennakko_{dt.datetime.fromisoformat(ennakko.luotu.iloc[0]):%Y%m%d}" if on_ennakko else ""
     teksti, malli = ai_teksti(dict(kierros=did, pvm=pvm, **a), did, uusi, vaihe) if ai else (None, None)
-    if on_ennakko:
+    suljettu = on_ennakko and (dt.date.fromisoformat(pvm) < dt.date.today() or
+                               (dt.date.fromisoformat(pvm) == dt.date.today() and dt.datetime.now().hour >= 17))
+    if suljettu:
+        e = ennakko.iloc[0]
+        tila = (f'!!! warning "Kierrosta ei lukittu"\n'
+                f"    Ennakko julkaistiin {dt.datetime.fromisoformat(e.luotu):%d.%m. klo %H.%M}, mutta lauantain ajastettu lukitus "
+                f"jäi tekemättä. Kierros ei siksi ole mukana tutkimuskokeessa.\n")
+    elif on_ennakko:
         e = ennakko.iloc[0]; vaihto = f"{e.pelivaihto_eur:,.0f}".replace(",", " ")
         tila = (f'!!! info "Ennakko {dt.datetime.fromisoformat(e.luotu):%d.%m. klo %H.%M} – ei vielä lukittu"\n'
                 f"    Tämä on ennakko. Lopullinen ennuste lukitaan lauantaina, ja postaus päivittyy silloin.\n"
@@ -254,7 +261,9 @@ def postaus(did, ai=True, uusi=False):
              f"| {pct(x['peli']['1'])} / {pct(x['peli']['X'])} / {pct(x['peli']['2'])} | {x['suosikki']} | {x['rooli']} |"
              for x in a["kohteet"]]
     p_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
-    if on_ennakko:
+    if suljettu:
+        lukitus_osio = "## Lukitukset\n\nKierrosta ei lukittu ennen sulkeutumista.\n"
+    elif on_ennakko:
         lukitus_osio = "## Lukitukset\n\nEnnusteita ei ole vielä lukittu. Lukitukset ja niiden SHA-256-tiivisteet lisätään lauantaina.\n"
     else:
         sha = "\n".join(f"| {r.ryhma} | {r.lukittu} | `{r.sha256[:16]}…` |" for r in luk.itertuples())
