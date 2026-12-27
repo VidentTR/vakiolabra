@@ -53,3 +53,10 @@ draw_id,tiedosto,pvm,ryhma,variantti,oikea_rivi,paras,n10,n11,n12,n13,palautus_e
 100584,lukitus_100584.csv,2026-12-12,sekasarja,E_Satunnainen,XX22X21X21112,10,1,0,0,0,22.88,60.0,54478.35,2594.2,123.25,22.88
 100584,lukitus_100584.csv,2026-12-12,sekasarja,F_Arvoharava_m2_3p4,XX22X21X21112,7,0,0,0,0,0.0,4.5,54478.35,2594.2,123.25,22.88
 100584,lukitus_100584.csv,2026-12-12,sekasarja,G_Arvoharava_m1_4p4,XX22X21X21112,7,0,0,0,0,0.0,32.0,54478.35,2594.2,123.25,22.88
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,A_Elo_TopN,2X2X12X2X12XX,6,0,0,0,0,0.0,60.0,0.0,29894.5,911.81,73.0
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,B_Elo_Peitto,2X2X12X2X12XX,8,0,0,0,0,0.0,60.0,0.0,29894.5,911.81,73.0
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,C_Arvo_Elo,2X2X12X2X12XX,6,0,0,0,0,0.0,60.0,0.0,29894.5,911.81,73.0
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,D_Peli_TopN,2X2X12X2X12XX,6,0,0,0,0,0.0,60.0,0.0,29894.5,911.81,73.0
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,E_Satunnainen,2X2X12X2X12XX,10,1,0,0,0,73.0,60.0,0.0,29894.5,911.81,73.0
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,F_Arvoharava_m2_3p4,2X2X12X2X12XX,7,0,0,0,0,0.0,4.5,0.0,29894.5,911.81,73.0
+100586,lukitus_100586.csv,2026-12-26,pääanalyysi,G_Arvoharava_m1_4p4,2X2X12X2X12XX,6,0,0,0,0,0.0,32.0,0.0,29894.5,911.81,73.0
