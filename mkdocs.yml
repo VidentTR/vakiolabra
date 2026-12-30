@@ -41,4 +41,6 @@ markdown_extensions:
 nav:
   - Etusivu: index.md
   - Kierrokset: blog/index.md
+  - Tulokset: tulokset.md
+  - Menetelmät: menetelmat.md
   - Tietoa: tietoa.md

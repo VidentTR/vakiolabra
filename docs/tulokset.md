@@ -1,0 +1,56 @@
+# Tulokset
+
+Tuloksia on 7 kierrokselta, joista **2 kuuluu pääanalyysiin** (kaikki 13 kohdetta Valioliigasta tai Championshipistä).
+
+!!! warning "Liian aikaista johtopäätöksille"
+    Tutkimuksen protokollan mukaan tuloksia arvioidaan aikaisintaan 20 pääanalyysikierroksen jälkeen. Siihen asti yksittäinen 12 oikein voi kääntää minkä tahansa variantin voitolle.
+
+## Kehitys
+
+Kumulatiivinen netto (palautus miinus panos) viidellä päävariantilla. Suluissa kierrosten määrä: Kertoimet-variantti lukitaan lauantai-iltapäivänä, ja se puuttuu kierroksilta, joilla tuo lukitus jäi tekemättä.
+
+<div class="vl-kaavio"><svg viewBox="0 0 760 300" role="img" aria-label="Kumulatiivinen netto kierroksittain" style="width:100%;max-width:760px;height:auto;font:12px sans-serif"><style>.vl-txt{fill:currentColor}.vl-ax{stroke:currentColor;opacity:.25}.vl-0{stroke:currentColor;opacity:.6}.vl-s0{stroke:#257de0;fill:#257de0}[data-md-color-scheme=slate] .vl-s0{stroke:#338ced;fill:#338ced}.vl-s1{stroke:#f47230;fill:#f47230}[data-md-color-scheme=slate] .vl-s1{stroke:#e76624;fill:#e76624}.vl-s2{stroke:#00b894;fill:#00b894}[data-md-color-scheme=slate] .vl-s2{stroke:#00a888;fill:#00a888}.vl-s3{stroke:#f2a600;fill:#f2a600}[data-md-color-scheme=slate] .vl-s3{stroke:#d28e05;fill:#d28e05}.vl-s4{stroke:#ee7fac;fill:#ee7fac}[data-md-color-scheme=slate] .vl-s4{stroke:#e24d8b;fill:#e24d8b}</style><line class="vl-ax" x1="56" x2="590" y1="265.4" y2="265.4" stroke-width="1"/><text class="vl-txt" x="50" y="269.4" text-anchor="end">-400 €</text><line class="vl-ax" x1="56" x2="590" y1="211.1" y2="211.1" stroke-width="1"/><text class="vl-txt" x="50" y="215.1" text-anchor="end">-300 €</text><line class="vl-ax" x1="56" x2="590" y1="156.9" y2="156.9" stroke-width="1"/><text class="vl-txt" x="50" y="160.9" text-anchor="end">-200 €</text><line class="vl-ax" x1="56" x2="590" y1="102.6" y2="102.6" stroke-width="1"/><text class="vl-txt" x="50" y="106.6" text-anchor="end">-100 €</text><line class="vl-ax" x1="56" x2="590" y1="48.3" y2="48.3" stroke-width="1"/><text class="vl-txt" x="50" y="52.3" text-anchor="end">+0 €</text><line class="vl-0" x1="56" x2="590" y1="48.3" y2="48.3" stroke-width="1"/><text class="vl-txt" x="56.0" y="288" text-anchor="middle" opacity=".7">100579</text><text class="vl-txt" x="145.0" y="288" text-anchor="middle" opacity=".7">100580</text><text class="vl-txt" x="234.0" y="288" text-anchor="middle" opacity=".7">100581</text><text class="vl-txt" x="323.0" y="288" text-anchor="middle" opacity=".7">100582</text><text class="vl-txt" x="412.0" y="288" text-anchor="middle" opacity=".7">100583</text><text class="vl-txt" x="501.0" y="288" text-anchor="middle" opacity=".7">100584</text><text class="vl-txt" x="590.0" y="288" text-anchor="middle" opacity=".7">100586</text><polyline class="vl-s0" points="56.0,80.9 145.0,16.0 234.0,46.1 323.0,78.7" fill="none" stroke-width="2" stroke-linejoin="round" style="fill:none"/><circle class="vl-s0" cx="56.0" cy="80.9" r="4"><title>Kertoimet: 240 todennäköisintä riviä, kierros 100579: -60.00 €</title></circle><circle class="vl-s0" cx="145.0" cy="16.0" r="4"><title>Kertoimet: 240 todennäköisintä riviä, kierros 100580: +59.46 €</title></circle><circle class="vl-s0" cx="234.0" cy="46.1" r="4"><title>Kertoimet: 240 todennäköisintä riviä, kierros 100581: +3.99 €</title></circle><circle class="vl-s0" cx="323.0" cy="78.7" r="4"><title>Kertoimet: 240 todennäköisintä riviä, kierros 100582: -56.01 €</title></circle><polyline class="vl-s1" points="56.0,80.9 145.0,113.4 234.0,133.7 323.0,166.3 412.0,198.9 501.0,231.4 590.0,264.0" fill="none" stroke-width="2" stroke-linejoin="round" style="fill:none"/><circle class="vl-s1" cx="56.0" cy="80.9" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100579: -60.00 €</title></circle><circle class="vl-s1" cx="145.0" cy="113.4" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100580: -120.00 €</title></circle><circle class="vl-s1" cx="234.0" cy="133.7" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100581: -157.35 €</title></circle><circle class="vl-s1" cx="323.0" cy="166.3" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100582: -217.35 €</title></circle><circle class="vl-s1" cx="412.0" cy="198.9" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100583: -277.35 €</title></circle><circle class="vl-s1" cx="501.0" cy="231.4" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100584: -337.35 €</title></circle><circle class="vl-s1" cx="590.0" cy="264.0" r="4"><title>Elo-malli: 240 todennäköisintä riviä, kierros 100586: -397.35 €</title></circle><polyline class="vl-s2" points="56.0,80.9 145.0,18.4 234.0,48.5 323.0,81.1 412.0,113.7 501.0,146.2 590.0,178.8" fill="none" stroke-width="2" stroke-linejoin="round" style="fill:none"/><circle class="vl-s2" cx="56.0" cy="80.9" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100579: -60.00 €</title></circle><circle class="vl-s2" cx="145.0" cy="18.4" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100580: +55.02 €</title></circle><circle class="vl-s2" cx="234.0" cy="48.5" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100581: -0.45 €</title></circle><circle class="vl-s2" cx="323.0" cy="81.1" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100582: -60.45 €</title></circle><circle class="vl-s2" cx="412.0" cy="113.7" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100583: -120.45 €</title></circle><circle class="vl-s2" cx="501.0" cy="146.2" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100584: -180.45 €</title></circle><circle class="vl-s2" cx="590.0" cy="178.8" r="4"><title>Kansan suosikit: 240 pelatuinta riviä, kierros 100586: -240.45 €</title></circle><polyline class="vl-s3" points="56.0,65.7 145.0,79.6 234.0,84.4 323.0,101.8 412.0,119.1 501.0,136.5 590.0,153.9" fill="none" stroke-width="2" stroke-linejoin="round" style="fill:none"/><circle class="vl-s3" cx="56.0" cy="65.7" r="4"><title>Arvoharava −1, 128 riviä, kierros 100579: -32.00 €</title></circle><circle class="vl-s3" cx="145.0" cy="79.6" r="4"><title>Arvoharava −1, 128 riviä, kierros 100580: -57.65 €</title></circle><circle class="vl-s3" cx="234.0" cy="84.4" r="4"><title>Arvoharava −1, 128 riviä, kierros 100581: -66.51 €</title></circle><circle class="vl-s3" cx="323.0" cy="101.8" r="4"><title>Arvoharava −1, 128 riviä, kierros 100582: -98.51 €</title></circle><circle class="vl-s3" cx="412.0" cy="119.1" r="4"><title>Arvoharava −1, 128 riviä, kierros 100583: -130.51 €</title></circle><circle class="vl-s3" cx="501.0" cy="136.5" r="4"><title>Arvoharava −1, 128 riviä, kierros 100584: -162.51 €</title></circle><circle class="vl-s3" cx="590.0" cy="153.9" r="4"><title>Arvoharava −1, 128 riviä, kierros 100586: -194.51 €</title></circle><polyline class="vl-s4" points="56.0,80.9 145.0,113.4 234.0,146.0 323.0,178.6 412.0,211.1 501.0,231.3 590.0,224.2" fill="none" stroke-width="2" stroke-linejoin="round" style="fill:none"/><circle class="vl-s4" cx="56.0" cy="80.9" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100579: -60.00 €</title></circle><circle class="vl-s4" cx="145.0" cy="113.4" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100580: -120.00 €</title></circle><circle class="vl-s4" cx="234.0" cy="146.0" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100581: -180.00 €</title></circle><circle class="vl-s4" cx="323.0" cy="178.6" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100582: -240.00 €</title></circle><circle class="vl-s4" cx="412.0" cy="211.1" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100583: -300.00 €</title></circle><circle class="vl-s4" cx="501.0" cy="231.3" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100584: -337.12 €</title></circle><circle class="vl-s4" cx="590.0" cy="224.2" r="4"><title>Satunnaiset rivit (vertailukohta), kierros 100586: -324.12 €</title></circle><circle class="vl-s0" cx="600" cy="74.7" r="4"/><text class="vl-txt" x="608" y="78.7">Kertoimet -56 € (4)</text><circle class="vl-s3" cx="600" cy="149.9" r="4"/><text class="vl-txt" x="608" y="153.9">Arvoharava −1 -195 € (7)</text><circle class="vl-s2" cx="600" cy="174.8" r="4"/><text class="vl-txt" x="608" y="178.8">Kansan suosikit -240 € (7)</text><circle class="vl-s4" cx="600" cy="220.2" r="4"/><text class="vl-txt" x="608" y="224.2">Satunnainen -324 € (7)</text><circle class="vl-s1" cx="600" cy="260.0" r="4"/><text class="vl-txt" x="608" y="264.0">Elo-malli -397 € (7)</text></svg></div>
+
+## Kaikki kierrokset
+
+| Variantti | Kierroksia | Panos | Palautus | Palautus % | Paras | 12 oikein |
+|---|---|---|---|---|---|---|
+| Kertoimet: 240 todennäköisintä riviä | 4 | 240,00 € | 183,99 € | 77 % | 12 | 1 |
+| Kansan suosikit: 240 pelatuinta riviä | 7 | 420,00 € | 179,55 € | 43 % | 12 | 1 |
+| Satunnaiset rivit (vertailukohta) | 7 | 420,00 € | 95,88 € | 23 % | 10 | 0 |
+| Suosikkiharava −1, 128 riviä | 4 | 128,00 € | 24,20 € | 19 % | 11 | 0 |
+| Arvoharava −1, 128 riviä | 7 | 224,00 € | 29,49 € | 13 % | 11 | 0 |
+| Elo-malli: 240 todennäköisintä riviä | 7 | 420,00 € | 22,65 € | 5 % | 10 | 0 |
+| Odotusarvo: kertoimet ja pelijakauma | 4 | 240,00 € | 6,66 € | 3 % | 10 | 0 |
+| Elo-malli, alipelatut merkit painotettuina | 7 | 420,00 € | 4,53 € | 1 % | 10 | 0 |
+| Elo-malli: 240 arvottua riviä | 7 | 420,00 € | 0,00 € | 0 % | 9 | 0 |
+| Arvoharava −2, 18 riviä | 7 | 31,50 € | 0,00 € | 0 % | 9 | 0 |
+
+## Pääanalyysi
+
+| Variantti | Kierroksia | Panos | Palautus | Palautus % | Paras | 12 oikein |
+|---|---|---|---|---|---|---|
+| Satunnaiset rivit (vertailukohta) | 2 | 120,00 € | 73,00 € | 61 % | 10 | 0 |
+| Arvoharava −1, 128 riviä | 2 | 64,00 € | 23,14 € | 36 % | 11 | 0 |
+| Elo-malli: 240 todennäköisintä riviä | 2 | 120,00 € | 22,65 € | 19 % | 10 | 0 |
+| Suosikkiharava −1, 128 riviä | 1 | 32,00 € | 4,53 € | 14 % | 10 | 0 |
+| Kertoimet: 240 todennäköisintä riviä | 1 | 60,00 € | 4,53 € | 8 % | 10 | 0 |
+| Elo-malli, alipelatut merkit painotettuina | 2 | 120,00 € | 4,53 € | 4 % | 10 | 0 |
+| Kansan suosikit: 240 pelatuinta riviä | 2 | 120,00 € | 4,53 € | 4 % | 10 | 0 |
+| Elo-malli: 240 arvottua riviä | 2 | 120,00 € | 0,00 € | 0 % | 9 | 0 |
+| Arvoharava −2, 18 riviä | 2 | 9,00 € | 0,00 € | 0 % | 9 | 0 |
+| Odotusarvo: kertoimet ja pelijakauma | 1 | 60,00 € | 0,00 € | 0 % | 9 | 0 |
+
+Mitä variantit tarkoittavat? Katso [Menetelmät](menetelmat.md).
+
+## Kierrokset
+
+| Kierros | Oikea rivi | Paras tulos |
+|---|---|---|
+| [26.12.2026](blog/posts/2026-12-26-kierros-100586.md) | 2 X 2 X 1 2 X 2 X 1 2 X X | 10 oikein, Satunnaiset rivit (vertailukohta) |
+| [12.12.2026](blog/posts/2026-12-12-kierros-100584.md) | X X 2 2 X 2 1 X 2 1 1 1 2 | 10 oikein, Satunnaiset rivit (vertailukohta) |
+| [05.12.2026](blog/posts/2026-12-05-kierros-100583.md) | X X 1 2 1 X 1 2 1 X 1 1 X | 9 oikein, Elo-malli: 240 arvottua riviä |
+| [28.11.2026](blog/posts/2026-11-28-kierros-100582.md) | 2 1 X 2 1 1 2 1 X X X 1 2 | 9 oikein, Suosikkiharava −1, 128 riviä |
+| [21.11.2026](blog/posts/2026-11-21-kierros-100581.md) | X 2 1 X 1 1 1 X 1 1 2 X 1 | 11 oikein, Arvoharava −1, 128 riviä |
+| [14.11.2026](blog/posts/2026-11-14-kierros-100580.md) | 1 1 1 1 1 2 X X 1 1 2 2 1 | 12 oikein, Kertoimet: 240 todennäköisintä riviä |
+| 100579 | 1 X 1 X 1 1 1 1 1 1 1 1 2 | 9 oikein, Elo-malli: 240 arvottua riviä |

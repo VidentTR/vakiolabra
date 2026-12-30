@@ -362,7 +362,137 @@ pitkällä aikavälillä. Pelaa vain viihteeksi ja summilla, joihin sinulla on v
     fn = os.path.join(POSTS, f"{pvm}-kierros-{did}.md")
     with open(fn, "w", encoding="utf-8") as f: f.write(md)
     print(f"Postaus kirjoitettu: {fn}" + ("" if teksti else "  (ilman sanallista analyysiä)"))
-    return fn
+    tila_lyhyt = ("Tulokset" if oikea else "Ei lukittu" if suljettu else "Ennakko" if on_ennakko else "Lukittu")
+    return dict(did=did, pvm=pvm, viikko=viikko, tiedosto=os.path.basename(fn), tila=tila_lyhyt, teksti=teksti,
+                a=a, oikea=oikea, tulos_yht=tulos_yht.strip(), sulkeutuu=(ennakko.sulkeutuu.iloc[0] if ennakko is not None else None))
+
+
+# ---------- etusivu, tulokset ja menetelmät ----------
+DOCS = os.path.join(BASE, "docs")
+
+def etusivu(info):
+    d = info
+    pv = dt.date.fromisoformat(d["pvm"])
+    merkki = {"Ennakko": "🕑 Ennakko – ei vielä lukittu", "Lukittu": "🔒 Lukittu", "Tulokset": "✅ Tulokset valmiina",
+              "Ei lukittu": "⚠️ Kierrosta ei lukittu"}[d["tila"]]
+    osat = [f"# Vakiolabra", "", "**Paikallisen tekoälyn Vakio-analyysit, lukittuna ennen peliä.**", "",
+            f"## Tämän viikon kierros: Lauantaivakio {pv:%d.%m.%Y}", "", f"**{merkki}**"
+            + (f" · sulkeutuu {d['sulkeutuu']}" if d["tila"] == "Ennakko" and d["sulkeutuu"] else ""), ""]
+    if d["teksti"]: osat += [d["teksti"], ""]
+    osat += [kooste(d["a"]), ""]
+    if d["oikea"]: osat += [f"Oikea rivi: **{' '.join(d['oikea'])}**. {d['tulos_yht'].replace('**', '')}", ""]
+    osat += [f"[Koko kierros →](blog/posts/{d['tiedosto']}){{ .md-button .md-button--primary }} "
+             f"[Kaikki tulokset →](tulokset.md){{ .md-button }} [Miten tämä toimii? →](menetelmat.md){{ .md-button }}", "",
+             "---", "",
+             "Joka viikko tänne julkaistaan Lauantaivakion kohteet, kertoimista lasketut todennäköisyydet ja veikkaajien "
+             "pelijakauma: ensin ennakko keskiviikkona ja perjantaina, sitten lauantaina ennen peliä lukittu ennuste ja "
+             "sunnuntaina tulokset. Huonot tulokset julkaistaan siinä missä hyvätkin.", "",
+             '!!! note "Tutkimuskoe, ei vinkkipalvelu"',
+             "    Vakiolabra ei ole voittava pelimenetelmä. Rahapelit ovat pitkällä aikavälillä aina tappiollisia.", ""]
+    with open(os.path.join(DOCS, "index.md"), "w", encoding="utf-8") as f: f.write("\n".join(osat))
+
+
+KAAVIO = [("I_Markkina_TopN", "#257de0", "#338ced"), ("A_Elo_TopN", "#f47230", "#e76624"),
+          ("D_Peli_TopN", "#00b894", "#00a888"), ("G_Arvoharava_m1_4p4", "#f2a600", "#d28e05"),
+          ("E_Satunnainen", "#ee7fac", "#e24d8b")]
+
+def kaavio_svg(t):
+    """Kumulatiivinen netto (palautus − panos) kierroksittain viidelle päävariantille. Pelkkää SVG:tä."""
+    kierr = sorted(t.draw_id.unique())
+    if len(kierr) < 2: return ""
+    W, H, ml, mr, mt, mb = 760, 300, 56, 170, 16, 36
+    sarjat = {}
+    for v, _, _ in KAAVIO:
+        tv = t[t.variantti == v].groupby("draw_id")[["palautus_eur", "panos_eur"]].sum()
+        if tv.empty: continue
+        y, kum = [], 0.0
+        for k in kierr:                       # puuttuva kierros = variantti ei ollut mukana (ei lukittu): ei pistettä
+            if k in tv.index: kum += float(tv.loc[k, "palautus_eur"] - tv.loc[k, "panos_eur"]); y.append(kum)
+            else: y.append(None)
+        sarjat[v] = y
+    if not sarjat: return ""
+    kaikki = [x for v in sarjat.values() for x in v if x is not None]
+    ymin, ymax = min(kaikki), max(kaikki)
+    ymin, ymax = min(ymin, 0), max(ymax, 0)
+    if ymax - ymin < 1: ymax += 1
+    X = lambda i: ml + i * (W - ml - mr) / (len(kierr) - 1)
+    Y = lambda v: mt + (ymax - v) * (H - mt - mb) / (ymax - ymin)
+    o = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Kumulatiivinen netto kierroksittain" '
+         f'style="width:100%;max-width:{W}px;height:auto;font:12px sans-serif">',
+         "<style>.vl-txt{fill:currentColor}.vl-ax{stroke:currentColor;opacity:.25}.vl-0{stroke:currentColor;opacity:.6}"]
+    for i, (v, c, cd) in enumerate(KAAVIO):
+        o.append(f".vl-s{i}{{stroke:{c};fill:{c}}}[data-md-color-scheme=slate] .vl-s{i}{{stroke:{cd};fill:{cd}}}")
+    o.append("</style>")
+    # vaakaviivat
+    step = max(1, round((ymax - ymin) / 4 / 50) * 50) or 1
+    g = (int(ymin // step)) * step
+    while g <= ymax:
+        o.append(f'<line class="vl-ax" x1="{ml}" x2="{W - mr}" y1="{Y(g):.1f}" y2="{Y(g):.1f}" stroke-width="1"/>')
+        o.append(f'<text class="vl-txt" x="{ml - 6}" y="{Y(g) + 4:.1f}" text-anchor="end">{g:+.0f} €</text>')
+        g += step
+    o.append(f'<line class="vl-0" x1="{ml}" x2="{W - mr}" y1="{Y(0):.1f}" y2="{Y(0):.1f}" stroke-width="1"/>')
+    for i, k in enumerate(kierr):
+        if len(kierr) <= 12 or i % 2 == 0:
+            o.append(f'<text class="vl-txt" x="{X(i):.1f}" y="{H - 12}" text-anchor="middle" opacity=".7">{k}</text>')
+    loput = []
+    for i, (v, c, cd) in enumerate(KAAVIO):
+        if v not in sarjat: continue
+        y = sarjat[v]; idx = [j for j, val in enumerate(y) if val is not None]
+        pts = " ".join(f"{X(j):.1f},{Y(y[j]):.1f}" for j in idx)
+        o.append(f'<polyline class="vl-s{i}" points="{pts}" fill="none" stroke-width="2" stroke-linejoin="round" style="fill:none"/>')
+        for j in idx:
+            o.append(f'<circle class="vl-s{i}" cx="{X(j):.1f}" cy="{Y(y[j]):.1f}" r="4"><title>{VARIANTIT[v]}, kierros {kierr[j]}: {y[j]:+.2f} €</title></circle>')
+        loput.append([Y(y[idx[-1]]), i, v, y[idx[-1]], len(idx)])
+    loput.sort()
+    for n in range(1, len(loput)):                      # päätenimien lomitus, ettei teksti mene päällekkäin
+        if loput[n][0] - loput[n - 1][0] < 15: loput[n][0] = loput[n - 1][0] + 15
+    for yy, i, v, val, n in loput:
+        lyh = {"I_Markkina_TopN": "Kertoimet", "A_Elo_TopN": "Elo-malli", "D_Peli_TopN": "Kansan suosikit",
+               "G_Arvoharava_m1_4p4": "Arvoharava −1", "E_Satunnainen": "Satunnainen"}[v]
+        o.append(f'<circle class="vl-s{i}" cx="{W - mr + 10}" cy="{yy - 4:.1f}" r="4"/>'
+                 f'<text class="vl-txt" x="{W - mr + 18}" y="{yy:.1f}">{lyh} {val:+.0f} € ({n})</text>')
+    o.append("</svg>")
+    # div on lohkoelementti, joten Markdown jättää SVG:n koskematta; yksi rivi ilman tyhjiä rivejä
+    return '<div class="vl-kaavio">' + "".join(o) + "</div>"
+
+
+def tulokset_sivu():
+    T = os.path.join(LOKI, "tulokset.csv"); L = os.path.join(LOKI, "lukitukset.csv")
+    osat = ["# Tulokset", ""]
+    if not os.path.exists(T):
+        osat.append("Tuloksia ei ole vielä.")
+    else:
+        t = pd.read_csv(T)
+        luk = pd.read_csv(L) if os.path.exists(L) else pd.DataFrame(columns=["draw_id", "ryhma"])
+        paa = set(luk[luk.ryhma == "pääanalyysi"].draw_id)
+        n_paa = len(paa & set(t.draw_id))
+        osat += [f"Tuloksia on {t.draw_id.nunique()} kierrokselta, joista **{n_paa} kuuluu pääanalyysiin** "
+                 "(kaikki 13 kohdetta Valioliigasta tai Championshipistä).", "",
+                 '!!! warning "Liian aikaista johtopäätöksille"',
+                 "    Tutkimuksen protokollan mukaan tuloksia arvioidaan aikaisintaan 20 pääanalyysikierroksen jälkeen. "
+                 "Siihen asti yksittäinen 12 oikein voi kääntää minkä tahansa variantin voitolle.", "",
+                 "## Kehitys", "", "Kumulatiivinen netto (palautus miinus panos) viidellä päävariantilla. Suluissa kierrosten määrä: "
+                 "Kertoimet-variantti lukitaan lauantai-iltapäivänä, ja se puuttuu kierroksilta, joilla tuo lukitus jäi tekemättä.", "",
+                 kaavio_svg(t), ""]
+        def taulu(df):
+            g = df.groupby("variantti").agg(k=("draw_id", "nunique"), panos=("panos_eur", "sum"), pal=("palautus_eur", "sum"),
+                                             paras=("paras", "max"), n12=("n12", "sum"))
+            g["pct"] = 100 * g.pal / g.panos
+            r = ["| Variantti | Kierroksia | Panos | Palautus | Palautus % | Paras | 12 oikein |", "|---|---|---|---|---|---|---|"]
+            for v, x in g.sort_values("pct", ascending=False).iterrows():
+                r.append(f"| {VARIANTIT.get(v, v)} | {int(x.k)} | {eur(x.panos)} | {eur(x.pal)} | {x.pct:.0f} % | {int(x.paras)} | {int(x.n12)} |")
+            return "\n".join(r)
+        osat += ["## Kaikki kierrokset", "", taulu(t), ""]
+        if n_paa: osat += ["## Pääanalyysi", "", taulu(t[t.draw_id.isin(paa)]), ""]
+        osat += ["Mitä variantit tarkoittavat? Katso [Menetelmät](menetelmat.md).", "", "## Kierrokset", "",
+                 "| Kierros | Oikea rivi | Paras tulos |", "|---|---|---|"]
+        pv = dict(zip(luk.draw_id, luk.pvm)) if "pvm" in luk else {}
+        for k in sorted(t.draw_id.unique(), reverse=True):
+            tk = t[t.draw_id == k]; b = tk.sort_values(["paras", "palautus_eur"], ascending=False).iloc[0]
+            p = pv.get(k); post = f"{p}-kierros-{k}.md" if p else None
+            nimi = f"[{dt.date.fromisoformat(p):%d.%m.%Y}](blog/posts/{post})" if post and os.path.exists(os.path.join(POSTS, post)) else str(k)
+            osat.append(f"| {nimi} | {' '.join(tk.oikea_rivi.iloc[0])} | {int(b.paras)} oikein, {VARIANTIT.get(b.variantti, b.variantti)} |")
+    with open(os.path.join(DOCS, "tulokset.md"), "w", encoding="utf-8") as f: f.write("\n".join(osat) + "\n")
 
 
 if __name__ == "__main__":
@@ -373,5 +503,9 @@ if __name__ == "__main__":
     if not kaikki_ids: raise SystemExit("data-kansiossa ei ole kohteet- tai ennakkotiedostoja.")
     if args and args[0] == "kaikki": ids = kaikki_ids
     else: ids = [int(args[0]) if args else kaikki_ids[-1]]
-    for did in ids:
-        postaus(int(did), ai="--ei-ai" not in sys.argv, uusi="--uusi-ai" in sys.argv)
+    ai, uusi = "--ei-ai" not in sys.argv, "--uusi-ai" in sys.argv
+    tiedot = {did: postaus(int(did), ai=ai, uusi=uusi) for did in ids}
+    uusin = kaikki_ids[-1]
+    if uusin not in tiedot: tiedot[uusin] = postaus(uusin, ai=ai)
+    etusivu(tiedot[uusin]); tulokset_sivu()
+    print("Etusivu ja tulossivu päivitetty.")
