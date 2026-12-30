@@ -216,15 +216,40 @@ def _ollama(data):
 
 
 # ---------- postaus ----------
-def tulos_osio(did):
+VARIANTIT = {
+    "A_Elo_TopN": "Elo-malli: 240 todennäköisintä riviä",
+    "B_Elo_Peitto": "Elo-malli: 240 arvottua riviä",
+    "C_Arvo_Elo": "Elo-malli, alipelatut merkit painotettuina",
+    "D_Peli_TopN": "Kansan suosikit: 240 pelatuinta riviä",
+    "E_Satunnainen": "Satunnaiset rivit (vertailukohta)",
+    "F_Arvoharava_m2_3p4": "Arvoharava −2, 18 riviä",
+    "G_Arvoharava_m1_4p4": "Arvoharava −1, 128 riviä",
+    "H_EV_kansa": "Odotusarvo: kertoimet ja pelijakauma",
+    "I_Markkina_TopN": "Kertoimet: 240 todennäköisintä riviä",
+    "J_Suosikkiharava_m1_4p4": "Suosikkiharava −1, 128 riviä",
+}
+def eur(x): return f"{x:,.2f}".replace(",", " ").replace(".", ",") + " €"
+
+def lue_tulokset(did):
     T = os.path.join(LOKI, "tulokset.csv")
-    if not os.path.exists(T): return ""
+    if not os.path.exists(T): return None
     t = pd.read_csv(T); t = t[t.draw_id == did]
-    if t.empty: return ""
-    s = ["## Tulokset", "", f"Oikea rivi: **{' '.join(t.oikea_rivi.iloc[0])}**", "",
-         "| Variantti | Paras | 12 oikein | 11 oikein | 10 oikein | Panos | Palautus |", "|---|---|---|---|---|---|---|"]
+    return None if t.empty else t
+
+def tulos_osio(t):
+    if t is None: return ""
+    paras = t.sort_values(["paras", "palautus_eur"], ascending=False).iloc[0]
+    voitolla = t[t.palautus_eur > 0]
+    yht = (f"Paras tulos: **{paras.paras} oikein**, {VARIANTIT.get(paras.variantti, paras.variantti)}. "
+           + (f"Voittoja sai {len(voitolla)}/{len(t)} varianttia, yhteensä {eur(voitolla.palautus_eur.sum())}."
+              if len(voitolla) else "Yksikään variantti ei saanut voittoa."))
+    s = ["## Tulokset", "", f"Oikea rivi: **{' '.join(t.oikea_rivi.iloc[0])}**", "", yht, "",
+         '??? note "Näytä kaikki variantit"', "",
+         "    | Variantti | Paras | 12 | 11 | 10 | Panos | Palautus |", "    |---|---|---|---|---|---|---|"]
     for r in t.itertuples():
-        s.append(f"| {r.variantti} | {r.paras} | {r.n12} | {r.n11} | {r.n10} | {r.panos_eur:.2f} € | {r.palautus_eur:.2f} € |")
+        s.append(f"    | {VARIANTIT.get(r.variantti, r.variantti)} | {r.paras} | {r.n12} | {r.n11} | {r.n10} "
+                 f"| {eur(r.panos_eur)} | {eur(r.palautus_eur)} |")
+    s += ["", "    *12, 11 ja 10 = rivien määrä, joilla oli niin monta oikein.*"]
     return "\n".join(s) + "\n"
 
 
@@ -259,19 +284,43 @@ def postaus(did, ai=True, uusi=False):
     ai_osio = teksti or ""
     malli_rivi = f"Ingressi: paikallinen kielimalli ({malli}). " if teksti else ""
 
-    rivit = [f"| {x['kohde']} | {x['ottelu']} | {pct(x['markkina']['1'])} / {pct(x['markkina']['X'])} / {pct(x['markkina']['2'])} "
-             f"| {pct(x['peli']['1'])} / {pct(x['peli']['X'])} / {pct(x['peli']['2'])} | {x['suosikki']} | {x['rooli']} |"
-             for x in a["kohteet"]]
+    tul = lue_tulokset(did)
+    oikea = tul.oikea_rivi.iloc[0] if tul is not None else None
+    pohja = a["pohja"].split()
+
+    def kolmikko(d, kor):
+        return " · ".join((f"**{p100(d[m])}**" if m == kor else p100(d[m])) for m in "1X2")
+
+    rivit, varmat_osui, varmoja = [], 0, 0
+    for i, x in enumerate(a["kohteet"]):
+        varma = x["rooli"] == "varma"
+        merkit = f"**{pohja[i]}** 🔒" if varma else pohja[i]
+        rivi = (f"| {x['kohde']} | {x['ottelu']} | {kolmikko(x['markkina'], x['suosikki'])} "
+                f"| {kolmikko(x['peli'], max(x['peli'], key=x['peli'].get))} | {merkit} |")
+        if oikea:
+            o = oikea[i]; osui = o in pohja[i]
+            if varma: varmoja += 1; varmat_osui += osui
+            rivi += f" {o} {'✅' if osui else '❌'} |" if varma else f" {o} |"
+        rivit.append(rivi)
+    otsikko = "| # | Ottelu | Kertoimet % (1 · X · 2) | Veikkaajat % (1 · X · 2) | Pohja |"
+    viiva = "|---|---|---|---|---|"
+    if oikea: otsikko += " Tulos |"; viiva += "---|"
+    oikein_rivi = sum(r == o for r, o in zip(a["rivi"].split(), oikea)) if oikea else None
+    tulos_yht = (f"\n**Varmat osuivat {varmat_osui}/{varmoja}.** Todennäköisin rivi sai {oikein_rivi}/13 oikein.\n"
+                 if oikea else "")
     p_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
     if suljettu:
         lukitus_osio = "## Lukitukset\n\nKierrosta ei lukittu ennen sulkeutumista.\n"
     elif on_ennakko:
-        lukitus_osio = "## Lukitukset\n\nEnnusteita ei ole vielä lukittu. Lukitukset ja niiden SHA-256-tiivisteet lisätään lauantaina.\n"
+        lukitus_osio = "## Lukitukset\n\nEnnusteita ei ole vielä lukittu. Lukitukset ja niiden tarkistussummat lisätään lauantaina.\n"
     else:
-        sha = "\n".join(f"| {r.ryhma} | {r.lukittu} | `{r.sha256[:16]}…` |" for r in luk.itertuples())
-        lukitus_osio = (f"## Lukitukset\n\nEnnusteet lukittiin ennen kierroksen sulkeutumista. SHA-256-tiiviste todistaa, "
-                        f"ettei lukitustiedostoa ole muutettu jälkikäteen.\nAnalyysiryhmä: {luk.ryhma.iloc[0]}.\n\n"
-                        f"| Variantti | Lukittu | SHA-256 |\n|---|---|---|\n{sha}\n")
+        sha = "\n".join(f"    | {r.ryhma} | {dt.datetime.fromisoformat(str(r.lukittu)):%d.%m. klo %H.%M} | `{r.sha256[:16]}…` |" for r in luk.itertuples())
+        lukitus_osio = (f"## Lukitukset\n\nEnnusteet lukittiin {dt.datetime.fromisoformat(str(luk.lukittu.iloc[0])):%d.%m.%Y klo %H.%M} "
+                        f"ennen kierroksen sulkeutumista.\n\n"
+                        f'??? info "Tarkistussummat"\n\n'
+                        f"    SHA-256-tiiviste todistaa, ettei lukitustiedostoa ole muutettu jälkikäteen. "
+                        f"Lukitustiedostot ovat repossa kansiossa `kappyra/loki`. Analyysiryhmä: {luk.ryhma.iloc[0]}.\n\n"
+                        f"    | Variantti | Lukittu | SHA-256 |\n    |---|---|---|\n{sha}\n")
 
     md = f"""---
 date: {pvm}
@@ -293,16 +342,17 @@ slug: kierros-{did}
 
 ## Kohteet
 
-| # | Ottelu | Markkina 1/X/2 | Pelijakauma 1/X/2 | Suosikki | Rooli |
-|---|---|---|---|---|---|
+{otsikko}
+{viiva}
 {chr(10).join(rivit)}
+{tulos_yht}
+🔒 = varma. Lihavoitu luku on todennäköisin merkki.
 
 **Todennäköisin rivi:** {a['rivi']}
 
-**Järjestelmäpohja** (7 varmaa + 6 auki, {a['pohja_rivit']} riviä): {a['pohja']}
-– kaikki varmat osuvat todennäköisyydellä {p_txt} %.
+**Järjestelmäpohja** (7 varmaa + 6 avointa, {a['pohja_rivit']} riviä): {a['pohja']}
 
-{tulos_osio(did)}
+{tulos_osio(tul)}
 {lukitus_osio}
 ---
 *{malli_rivi}Vakiolabra on kokeellinen tutkimusprojekti, ei voittava pelimenetelmä. Rahapelit ovat aina tappiollisia
