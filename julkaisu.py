@@ -161,6 +161,35 @@ def pohja_vertailu(did, p):
             f"puolet välillä {f(q1)}–{f(q3)} %)")
 
 
+KUPONKI_CSS = ("<style>.vl-kuponki{overflow-x:auto;margin:1em 0}.md-typeset .vl-kuponki table.vl-k{border-collapse:separate;"
+               "border-spacing:3px;font-size:.8rem;width:100%;border:0;box-shadow:none;display:table}"
+               ".md-typeset .vl-kuponki table.vl-k th,.md-typeset .vl-kuponki table.vl-k td{border:0;white-space:nowrap}"
+               "@media (max-width:600px){.md-typeset .vl-kuponki table.vl-k{font-size:.62rem;border-spacing:1px}"
+               ".md-typeset .vl-kuponki table.vl-k td{min-width:0;padding:.35em 0}.md-typeset .vl-kuponki table.vl-k th{padding:.2em .1em}"
+               ".md-typeset .vl-kuponki tbody th{padding-right:.3em}.md-typeset .vl-kuponki td.t{font-size:.5rem;letter-spacing:-.03em}"
+               ".vl-kuponki .s{display:none}.vl-kuponki td.ei{text-decoration:line-through}}.vl-kuponki th,.vl-kuponki td{text-align:center;padding:.35em .2em;border-radius:4px;"
+               "min-width:2.1em}.vl-kuponki thead th{opacity:.6;font-weight:600}.vl-kuponki tbody th{text-align:left;white-space:nowrap;"
+               "padding-right:.6em;font-weight:600}.vl-kuponki td{background:var(--md-default-fg-color--lightest)}"
+               ".vl-kuponki td.v{font-weight:700;background:var(--md-accent-fg-color--transparent);outline:1.5px solid var(--md-accent-fg-color)}"
+               ".vl-kuponki td.t{font-size:.7rem;opacity:.75}.vl-kuponki td.ok{background:#d7f3df;color:#0b5c22}"
+               ".vl-kuponki td.ei{background:#fbdcdc;color:#8a1c1c}[data-md-color-scheme=slate] .vl-kuponki td.ok{background:#16402a;color:#9fe3b4}"
+               "[data-md-color-scheme=slate] .vl-kuponki td.ei{background:#4a1d1d;color:#f3a9a9}</style>")
+
+def kuponki(a, oikea=None):
+    """Rivit kupongin muodossa: kohteet sarakkeina. Varmat kehystetty, tulokset vihreä ✓ / punainen ✗."""
+    pohja = a["pohja"].split(); rivi = a["rivi"].split()
+    otsake = "".join(f"<th>{i + 1}</th>" for i in range(13))
+    r_rivi = "".join(f"<td>{m}</td>" for m in rivi)
+    r_pohja = "".join(f'<td class="{"t" if len(m) == 3 else "v"}">{m}</td>' for m in pohja)
+    osat = [KUPONKI_CSS, '<div class="vl-kuponki"><table class="vl-k">', f"<thead><tr><th></th>{otsake}</tr></thead><tbody>",
+            f'<tr><th title="Todennäköisin rivi">Rivi</th>{r_rivi}</tr>', f"<tr><th>Pohja</th>{r_pohja}</tr>"]
+    if oikea:
+        solut = "".join(f'<td class="{"ok" if o in pohja[i] else "ei"}">{o}<span class="s">{"✓" if o in pohja[i] else "✗"}</span></td>' for i, o in enumerate(oikea))
+        osat.append(f'<tr><th title="Oikea rivi">Tulos</th>{solut}</tr>')
+    osat.append("</tbody></table></div>")
+    return "".join(osat)
+
+
 def kooste(a):
     """Lukijalle silmäiltävä tiivistelmä: tärkeimmät luvut listana ja veikkaajien poikkeamat taulukkona."""
     K = a["kohteet"]; var = [x for x in K if x["rooli"] == "varma"]; auki = [x for x in K if x["rooli"] == "auki"]
@@ -182,9 +211,10 @@ def kooste(a):
     erot.sort(key=lambda e: -e[0])
     if erot:
         t = ["", "**Veikkaajat vs. kertoimet** – suurimmat poikkeamat", "",
-             "| Kohde | Merkki | Veikkaajat | Kertoimet | Ero |", "|---|---|---|---|---|"]
+             "| Kohde ja merkki | Veikkaajat | Kertoimet | Ero |", "|---|---|---|---|"]
         for _, x, m, d in erot[:5]:
-            t.append(f"| {x['kohde']}. {x['ottelu']} | {m} | {p100(x['peli'][m])} % | {p100(x['markkina'][m])} % | {d:+.0f} %-yks. |")
+            t.append(f"| {x['kohde']}. {x['ottelu']}: **{m}** | {p100(x['peli'][m])} % | {p100(x['markkina'][m])} % | {d:+.0f} |")
+        t += ["", "Ero prosenttiyksikköinä. Plus = veikkaajat pelaavat merkkiä enemmän kuin kertoimet antavat aihetta."]
         l += t
     return "\n".join(l)
 
@@ -321,17 +351,11 @@ def postaus(did, ai=True, uusi=False):
     rivit, varmat_osui, varmoja = [], 0, 0
     for i, x in enumerate(a["kohteet"]):
         varma = x["rooli"] == "varma"
-        merkit = f"**{pohja[i]}** 🔒" if varma else pohja[i]
-        rivi = (f"| {x['kohde']} | {x['ottelu']} | {kolmikko(x['markkina'], x['suosikki'])} "
-                f"| {kolmikko(x['peli'], max(x['peli'], key=x['peli'].get))} | {merkit} |")
-        if oikea:
-            o = oikea[i]; osui = o in pohja[i]
-            if varma: varmoja += 1; varmat_osui += osui
-            rivi += f" {o} {'✅' if osui else '❌'} |" if varma else f" {o} |"
-        rivit.append(rivi)
-    otsikko = "| # | Ottelu | Kertoimet % (1 · X · 2) | Veikkaajat % (1 · X · 2) | Pohja |"
-    viiva = "|---|---|---|---|---|"
-    if oikea: otsikko += " Tulos |"; viiva += "---|"
+        if oikea and varma: varmoja += 1; varmat_osui += oikea[i] in pohja[i]
+        rivit.append(f"| {x['kohde']} | {x['ottelu']}{' 🔒' if varma else ''} | {kolmikko(x['markkina'], x['suosikki'])} "
+                     f"| {kolmikko(x['peli'], max(x['peli'], key=x['peli'].get))} |")
+    otsikko = "| # | Ottelu | Kertoimet % 1·X·2 | Veikkaajat % 1·X·2 |"
+    viiva = "|---|---|---|---|"
     oikein_rivi = sum(r == o for r, o in zip(a["rivi"].split(), oikea)) if oikea else None
     tulos_yht = (f"\n**Varmat osuivat {varmat_osui}/{varmoja}.** Todennäköisin rivi sai {oikein_rivi}/13 oikein.\n"
                  if oikea else "")
@@ -367,17 +391,19 @@ slug: kierros-{did}
 
 {kooste(a)}
 
+## Rivi ja järjestelmäpohja
+
+{kuponki(a, oikea)}
+{tulos_yht}
+Rivi = todennäköisin rivi. Pohjassa on 7 varmaa (kehystetty) ja 6 avointa kohdetta, yhteensä {a['pohja_rivit']} riviä.
+
 ## Kohteet
 
 {otsikko}
 {viiva}
 {chr(10).join(rivit)}
-{tulos_yht}
+
 🔒 = varma. Lihavoitu luku on todennäköisin merkki.
-
-**Todennäköisin rivi:** {a['rivi']}
-
-**Järjestelmäpohja** (7 varmaa + 6 avointa, {a['pohja_rivit']} riviä): {a['pohja']}
 
 {tulos_osio(tul)}
 {lukitus_osio}
@@ -406,7 +432,7 @@ def etusivu(info):
             f"## Tämän viikon kierros: Lauantaivakio {pv:%d.%m.%Y}", "", f"**{merkki}**"
             + (f" · sulkeutuu {d['sulkeutuu']}" if d["tila"] == "Ennakko" and d["sulkeutuu"] else ""), ""]
     if d["teksti"]: osat += [d["teksti"], ""]
-    osat += [kooste(d["a"]), ""]
+    osat += [kooste(d["a"]), "", kuponki(d["a"], d["oikea"]), ""]
     if d["oikea"]: osat += [f"Oikea rivi: **{' '.join(d['oikea'])}**. {d['tulos_yht'].replace('**', '')}", ""]
     osat += [f"[Koko kierros →](blog/posts/{d['tiedosto']}){{ .md-button .md-button--primary }} "
              f"[Kaikki tulokset →](tulokset.md){{ .md-button }} [Miten tämä toimii? →](menetelmat.md){{ .md-button }}", "",
