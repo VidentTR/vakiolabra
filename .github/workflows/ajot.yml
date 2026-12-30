@@ -1,0 +1,107 @@
+name: Ajot
+
+# Ajaa Vakiolabran viikko-ohjelman GitHubin palvelimella, koneesta riippumatta.
+# Vaihe päätellään Suomen ajasta: ke/pe = ennakko, la ennen klo 13 = lukitse, la klo 13 jälkeen = lukitse_h,
+# su/ma = tulokset. Jokainen vaihe on toistettava: jo tehty lukitus jätetään ennalleen, joten varayritykset
+# ovat turvallisia. GitHubin ajastus voi myöhästyä ruuhka-aikaan, siksi lauantaina on useita yrityksiä.
+# Cron on UTC-aikaa: talvi (marras–maalis) = Suomi -2 h, kesä (huhti–loka) = Suomi -3 h.
+on:
+  schedule:
+    # talvi
+    - cron: "7 16 * 1-3,11,12 3,5"    # ke, pe 18.07  ennakko
+    - cron: "7 8 * 1-3,11,12 6"       # la 10.07      lukitse
+    - cron: "37 8 * 1-3,11,12 6"      # la 10.37      lukitse (varayritys)
+    - cron: "47 13 * 1-3,11,12 6"     # la 15.47      lukitse_h
+    - cron: "7 14 * 1-3,11,12 6"      # la 16.07      lukitse_h (varayritys)
+    - cron: "27 14 * 1-3,11,12 6"     # la 16.27      lukitse_h (varayritys)
+    - cron: "7 8 * 1-3,11,12 0,1"     # su, ma 10.07  tulokset
+    # kesä
+    - cron: "7 15 * 4-10 3,5"
+    - cron: "7 7 * 4-10 6"
+    - cron: "37 7 * 4-10 6"
+    - cron: "47 12 * 4-10 6"
+    - cron: "7 13 * 4-10 6"
+    - cron: "27 13 * 4-10 6"
+    - cron: "7 7 * 4-10 0,1"
+  workflow_dispatch:
+    inputs:
+      vaihe:
+        description: "Vaihe (auto = päätellään ajasta)"
+        type: choice
+        default: auto
+        options: [auto, ennakko, lukitse, lukitse_h, tulokset]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ajot
+  cancel-in-progress: false
+
+jobs:
+  ajo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Europe/Helsinki
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: kappyra/requirements.txt
+
+      - run: pip install -r kappyra/requirements.txt
+
+      - name: Valitse vaihe
+        id: v
+        run: |
+          VAIHE="${{ inputs.vaihe }}"
+          if [ -z "$VAIHE" ] || [ "$VAIHE" = "auto" ]; then
+            PV=$(date +%u); H=$(date +%-H)
+            case "$PV" in
+              3|5) VAIHE=ennakko ;;
+              6)   if [ "$H" -lt 13 ]; then VAIHE=lukitse; else VAIHE=lukitse_h; fi ;;
+              *)   VAIHE=tulokset ;;
+            esac
+          fi
+          echo "vaihe=$VAIHE" >> "$GITHUB_OUTPUT"
+          echo "Vaihe: $VAIHE  ($(date '+%a %d.%m.%Y %H.%M') Suomen aikaa)"
+
+      - name: Aja vaihe
+        working-directory: kappyra
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          if [ "${{ steps.v.outputs.vaihe }}" = "ennakko" ]; then
+            python ennakko.py || echo "::warning::ennakko ei onnistunut"
+          else
+            python kappyra.py ${{ steps.v.outputs.vaihe }} || echo "::notice::kappyra.py päättyi ilman muutoksia (esim. jo lukittu)"
+          fi
+
+      - name: Postaukset (ingressit lisää kannettava, kun se on päällä)
+        run: python julkaisu.py kaikki
+
+      - name: Tallenna repoon
+        id: t
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kappyra docs data
+          if git diff --cached --quiet; then echo "Ei muutoksia."; exit 0; fi
+          git commit -m "Ajo ${{ steps.v.outputs.vaihe }} $(date '+%d.%m.%Y %H.%M')"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs && git push && { echo "pushed=1" >> "$GITHUB_OUTPUT"; exit 0; }
+            sleep 15
+          done
+          echo "::error::push epäonnistui"; exit 1
+
+      - name: Päivitä sivu
+        if: steps.t.outputs.pushed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sivut.yml --ref main

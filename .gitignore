@@ -7,6 +7,13 @@ __pycache__/
 .venv/
 venv/
 
+# Paikalliset lokit ja välimuistit
+ai.log
+kappyra/loki/historia/
+kappyra/loki/ajastus.log
+kappyra/loki/ajoloki.txt
+kappyra/loki/ajo.lukko/
+
 # Salaisuudet: älä koskaan vie avaimia repoon
 .env
 *.key

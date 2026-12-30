@@ -16,9 +16,12 @@ import os, sys, json, re, time, datetime as dt
 import numpy as np, pandas as pd, requests
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-LOKI = os.environ.get("KAPPYRA_DATA", os.path.join(BASE, "data"))
+# Lukitukset, ennakot ja tulokset: kappyra/loki (GitHub Actions ajaa kappyra.py:n repossa).
+# Vanha rakenne (data/) toimii varalla siirtymävaiheessa.
+_oletus = os.path.join(BASE, "kappyra", "loki")
+LOKI = os.environ.get("KAPPYRA_DATA", _oletus if os.path.isdir(_oletus) else os.path.join(BASE, "data"))
 POSTS = os.path.join(BASE, "docs", "blog", "posts")
-ANALYYSI = os.path.join(LOKI, "analyysi")
+ANALYYSI = os.path.join(BASE, "data", "analyysi")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma4:12b")
 M = "1X2"
