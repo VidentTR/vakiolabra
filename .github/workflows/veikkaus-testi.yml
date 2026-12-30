@@ -1,0 +1,33 @@
+name: Veikkaus-testi
+
+# Kokeilee, saako GitHubin palvelin yhteyden Veikkauksen rajapintoihin, joita kappyra.py käyttää.
+on:
+  workflow_dispatch:
+
+jobs:
+  testi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Palvelimen sijainti
+        run: curl -s https://ipinfo.io/json || echo "sijaintia ei saatu"
+
+      - name: Veikkauksen rajapinnat
+        run: |
+          VK=https://www.veikkaus.fi
+          for polku in \
+            "/api/sport-open-games/v1/games/SPORT/draws" \
+            "/api/sport-results/v1/games/SPORT/draws/100584" \
+            "/api/ffs/v1/wagers?limit=5&product=%22SPORT%22"
+          do
+            echo "=================================================="
+            echo "$polku"
+            curl -s -o vastaus.txt -w "HTTP %{http_code}, %{size_download} tavua\n" \
+              -H "Accept: application/json" -H "X-ESA-API-Key: ROBOT" -A "kappyra-tutkimus/1.0" \
+              "$VK$polku" || echo "YHTEYSVIRHE"
+            head -c 400 vastaus.txt; echo
+          done
+
+      - name: Muut lähteet
+        run: |
+          curl -s -o /dev/null -w "football-data.co.uk: HTTP %{http_code}\n" https://www.football-data.co.uk/fixtures.csv
+          curl -s -o /dev/null -w "the-odds-api.com: HTTP %{http_code} (401 = toimii, avain vain puuttuu)\n" https://api.the-odds-api.com/v4/sports
