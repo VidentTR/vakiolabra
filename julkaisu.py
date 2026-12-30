@@ -256,9 +256,8 @@ def postaus(did, ai=True, uusi=False):
                 f"Tämä on lauantain lukittu versio.\n")
     else:
         tila = ""
-    ai_osio = (f"{teksti}\n\n<small>Ingressin kirjoitti paikallinen kielimalli `{malli}` koodin laskemista faktoista. "
-               f"Kyse on tutkimuskokeesta, ei pelivinkistä.</small>"
-               if teksti else "*Tälle kierrokselle ei ole vielä tekoälyanalyysiä.*")
+    ai_osio = teksti or ""
+    malli_rivi = f"Ingressi: paikallinen kielimalli ({malli}). " if teksti else ""
 
     rivit = [f"| {x['kohde']} | {x['ottelu']} | {pct(x['markkina']['1'])} / {pct(x['markkina']['X'])} / {pct(x['markkina']['2'])} "
              f"| {pct(x['peli']['1'])} / {pct(x['peli']['X'])} / {pct(x['peli']['2'])} | {x['suosikki']} | {x['rooli']} |"
@@ -306,7 +305,7 @@ slug: kierros-{did}
 {tulos_osio(did)}
 {lukitus_osio}
 ---
-*Vakiolabra on kokeellinen tutkimusprojekti, ei voittava pelimenetelmä. Rahapelit ovat aina tappiollisia
+*{malli_rivi}Vakiolabra on kokeellinen tutkimusprojekti, ei voittava pelimenetelmä. Rahapelit ovat aina tappiollisia
 pitkällä aikavälillä. Pelaa vain viihteeksi ja summilla, joihin sinulla on varaa. Apua: Peluuri, 0800 100 101.*
 """
     os.makedirs(POSTS, exist_ok=True)
