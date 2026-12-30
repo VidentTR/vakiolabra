@@ -135,6 +135,32 @@ FAKTAT:
 """
 
 
+_POHJAT = None
+def pohjat_aiemmin():
+    """Kaikkien kierrosten 'kaikki varmat osuvat' -todennäköisyydet vertailua varten (lasketaan kerran per ajo)."""
+    global _POHJAT
+    if _POHJAT is None:
+        _POHJAT = {}
+        for f in os.listdir(LOKI) if os.path.isdir(LOKI) else []:
+            m = re.match(r"(?:kohteet|ennakko)_(\d+)\.csv$", f)
+            if not m or int(m.group(1)) in _POHJAT: continue
+            try:
+                k, _, P, pop, mk, _ = lue_kierros(int(m.group(1)))
+                _POHJAT[int(m.group(1))] = analysoi(k, P, pop, mk)["p_pohja"]
+            except Exception: pass
+    return _POHJAT
+
+def pohja_vertailu(did, p):
+    """Sijoittaa kierroksen aiempiin: helppo / tavallinen / vaikea. Tyhjä, jos vertailukierroksia on alle 5."""
+    muut = sorted(v for k, v in pohjat_aiemmin().items() if k != did)
+    if len(muut) < 5: return ""
+    q1, med, q3 = np.percentile(muut, [25, 50, 75])
+    luokka = "keskimääräistä helpompi" if p > q3 else "keskimääräistä vaikeampi" if p < q1 else "tavallinen"
+    f = lambda x: f"{100 * x:.1f}".replace(".", ",")
+    return (f" – {luokka} kierros (muilla {len(muut)} kierroksella mediaani {f(med)} %, "
+            f"puolet välillä {f(q1)}–{f(q3)} %)")
+
+
 def kooste(a):
     """Lukijalle silmäiltävä tiivistelmä: tärkeimmät luvut listana ja veikkaajien poikkeamat taulukkona."""
     K = a["kohteet"]; var = [x for x in K if x["rooli"] == "varma"]; auki = [x for x in K if x["rooli"] == "auki"]
@@ -146,7 +172,7 @@ def kooste(a):
     if auki_k:
         t = min(auki_k, key=lambda x: x["suosikin_tn"])
         l.append(f"- **Tasaisin kohde:** {t['kohde']}. {t['ottelu']} – mikään merkki ei ylitä {p100(t['suosikin_tn'])} %")
-    l.append(f"- **Kaikki {len(var)} varmaa osuvat:** {pp} %")
+    l.append(f"- **Kaikki {len(var)} varmaa osuvat:** {pp} %{a.get('vertailu', '')}")
     erot = []
     for x in K:
         if not x["kertoimet"]: continue
@@ -256,6 +282,7 @@ def tulos_osio(t):
 def postaus(did, ai=True, uusi=False):
     k, luk, P, pop, mk, ennakko = lue_kierros(did)
     a = analysoi(k, P, pop, mk)
+    a["vertailu"] = pohja_vertailu(did, a["p_pohja"])
     on_ennakko = luk is None
     lahde = ennakko if on_ennakko else luk
     pvm = str(lahde.pvm.iloc[0]); viikko = int(lahde.viikko.iloc[0])

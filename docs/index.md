@@ -11,7 +11,7 @@ Tämä kierros tarjoaa sekoituksen selkeitä suosikkeja ja vaikeita valintoja, s
 - **Vahvin varma:** 1. Arsenal – Ipswich T – merkki 1, 79 %
 - **Heikoin varma:** 4. Sunderland – Hull – merkki 1, 47 %
 - **Tasaisin kohde:** 11. Northampton T – Bristol R – mikään merkki ei ylitä 35 %
-- **Kaikki 7 varmaa osuvat:** 3,0 %
+- **Kaikki 7 varmaa osuvat:** 3,0 % – keskimääräistä helpompi kierros (muilla 7 kierroksella mediaani 2,5 %, puolet välillä 2,0–2,7 %)
 
 [Koko kierros →](blog/posts/2027-01-02-kierros-100587.md){ .md-button .md-button--primary } [Kaikki tulokset →](tulokset.md){ .md-button } [Miten tämä toimii? →](menetelmat.md){ .md-button }
 
