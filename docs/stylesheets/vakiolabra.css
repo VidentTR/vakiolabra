@@ -1,0 +1,59 @@
+/* Vakiolabra – yksi värikieli koko sivulle.
+   varma = kulta, osui = vihreä, ohi = punainen, avoin = harmaa. Merkit: 1 = sininen, X = harmaa, 2 = oranssi. */
+:root {
+  --vl-varma: #c98a00; --vl-varma-bg: rgba(242,166,0,.16);
+  --vl-ok: #17663a; --vl-ok-bg: #d4f0dc;
+  --vl-ei: #9b2424; --vl-ei-bg: #f9dada;
+  --vl-avoin-bg: var(--md-default-fg-color--lightest);
+  --vl-m1: #257de0; --vl-mx: #9e9e9e; --vl-m2: #f47230;
+}
+[data-md-color-scheme="slate"] {
+  --vl-varma: #e0a72a; --vl-varma-bg: rgba(210,142,5,.22);
+  --vl-ok: #a4e6b8; --vl-ok-bg: #15402a;
+  --vl-ei: #f4b0b0; --vl-ei-bg: #4a1d1d;
+  --vl-m1: #338ced; --vl-mx: #8a8a8a; --vl-m2: #e76624;
+}
+
+/* värien selite */
+.vl-selite { display: flex; flex-wrap: wrap; gap: .4rem .9rem; font-size: .72rem; margin: .4em 0 1em; opacity: .9 }
+.vl-selite span { display: inline-flex; align-items: center; gap: .35em }
+.vl-selite i { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px }
+.vl-selite .c-varma { background: var(--vl-varma-bg); outline: 1.5px solid var(--vl-varma) }
+.vl-selite .c-ok { background: var(--vl-ok-bg) } .vl-selite .c-ei { background: var(--vl-ei-bg) }
+.vl-selite .c-avoin { background: var(--vl-avoin-bg) }
+.vl-selite .c-1 { background: var(--vl-m1) } .vl-selite .c-x { background: var(--vl-mx) } .vl-selite .c-2 { background: var(--vl-m2) }
+
+/* tietokortit */
+.vl-tieto { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem; margin: 1em 0 .4em }
+.vl-tieto div { border: 1px solid var(--md-default-fg-color--lightest); border-radius: 6px; padding: .5em .7em }
+.vl-tieto b { display: block; font-size: 1.05rem } .vl-tieto span { font-size: .7rem; opacity: .7 }
+.vl-tieto div.ok { background: var(--vl-ok-bg); border-color: transparent }
+.vl-tieto div.ei { background: var(--vl-ei-bg); border-color: transparent }
+
+/* kuponki ja mallien rivit */
+.vl-kuponki { overflow-x: auto; margin: 1em 0 }
+.md-typeset .vl-kuponki table.vl-k { border-collapse: separate; border-spacing: 3px; font-size: .8rem; width: 100%;
+  border: 0; box-shadow: none; display: table }
+.md-typeset .vl-kuponki table.vl-k th, .md-typeset .vl-kuponki table.vl-k td { border: 0; white-space: nowrap;
+  text-align: center; padding: .35em .2em; border-radius: 4px; min-width: 2.1em }
+.vl-kuponki thead th { opacity: .6; font-weight: 600 }
+.md-typeset .vl-kuponki tbody th { text-align: left; padding-right: .6em; font-weight: 600 }
+.vl-kuponki td { background: var(--vl-avoin-bg) }
+.vl-kuponki td.v { font-weight: 700; background: var(--vl-varma-bg); outline: 1.5px solid var(--vl-varma) }
+.vl-kuponki td.t { font-size: .7rem; opacity: .75 }
+.vl-kuponki td.ok { background: var(--vl-ok-bg); color: var(--vl-ok) }
+.vl-kuponki td.ei { background: var(--vl-ei-bg); color: var(--vl-ei) }
+.vl-m td.ei { text-decoration: line-through }
+@media (max-width: 600px) {
+  .md-typeset .vl-kuponki table.vl-k { font-size: .62rem; border-spacing: 1px }
+  .md-typeset .vl-kuponki table.vl-k td { min-width: 0; padding: .35em 0 }
+  .md-typeset .vl-kuponki table.vl-k th { padding: .2em .1em }
+  .vl-kuponki td.t { font-size: .5rem; letter-spacing: -.03em }
+  .vl-kuponki .s { display: none } .vl-kuponki td.ei { text-decoration: line-through }
+}
+
+/* todennäköisyyspalkit */
+.vl-pb { display: flex; height: .55rem; min-width: 5.5rem; border-radius: 3px; overflow: hidden; gap: 2px; margin: .15em 0 .2em }
+.vl-pb i { display: block; height: 100% }
+.vl-pb .p1 { background: var(--vl-m1) } .vl-pb .px { background: var(--vl-mx) } .vl-pb .p2 { background: var(--vl-m2) }
+.vl-pn { font-size: .68rem; white-space: nowrap }

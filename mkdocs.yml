@@ -9,12 +9,12 @@ theme:
   language: fi
   palette:
     - scheme: default
-      primary: indigo
-      accent: amber
+      primary: teal
+      accent: teal
       toggle: {icon: material/weather-night, name: Tumma tila}
     - scheme: slate
-      primary: indigo
-      accent: amber
+      primary: teal
+      accent: teal
       toggle: {icon: material/weather-sunny, name: Vaalea tila}
   features:
     - navigation.tabs
@@ -44,3 +44,6 @@ nav:
   - Tulokset: tulokset.md
   - Menetelmät: menetelmat.md
   - Tietoa: tietoa.md
+
+extra_css:
+  - stylesheets/vakiolabra.css

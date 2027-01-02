@@ -161,19 +161,7 @@ def pohja_vertailu(did, p):
             f"puolet välillä {f(q1)}–{f(q3)} %)")
 
 
-KUPONKI_CSS = ("<style>.vl-kuponki{overflow-x:auto;margin:1em 0}.md-typeset .vl-kuponki table.vl-k{border-collapse:separate;"
-               "border-spacing:3px;font-size:.8rem;width:100%;border:0;box-shadow:none;display:table}"
-               ".md-typeset .vl-kuponki table.vl-k th,.md-typeset .vl-kuponki table.vl-k td{border:0;white-space:nowrap}"
-               "@media (max-width:600px){.md-typeset .vl-kuponki table.vl-k{font-size:.62rem;border-spacing:1px}"
-               ".md-typeset .vl-kuponki table.vl-k td{min-width:0;padding:.35em 0}.md-typeset .vl-kuponki table.vl-k th{padding:.2em .1em}"
-               ".md-typeset .vl-kuponki tbody th{padding-right:.3em}.md-typeset .vl-kuponki td.t{font-size:.5rem;letter-spacing:-.03em}"
-               ".vl-kuponki .s{display:none}.vl-kuponki td.ei{text-decoration:line-through}}.vl-kuponki th,.vl-kuponki td{text-align:center;padding:.35em .2em;border-radius:4px;"
-               "min-width:2.1em}.vl-kuponki thead th{opacity:.6;font-weight:600}.vl-kuponki tbody th{text-align:left;white-space:nowrap;"
-               "padding-right:.6em;font-weight:600}.vl-kuponki td{background:var(--md-default-fg-color--lightest)}"
-               ".vl-kuponki td.v{font-weight:700;background:var(--md-accent-fg-color--transparent);outline:1.5px solid var(--md-accent-fg-color)}"
-               ".vl-kuponki td.t{font-size:.7rem;opacity:.75}.vl-kuponki td.ok{background:#d7f3df;color:#0b5c22}"
-               ".vl-kuponki td.ei{background:#fbdcdc;color:#8a1c1c}[data-md-color-scheme=slate] .vl-kuponki td.ok{background:#16402a;color:#9fe3b4}"
-               "[data-md-color-scheme=slate] .vl-kuponki td.ei{background:#4a1d1d;color:#f3a9a9}</style>")
+KUPONKI_CSS = ""   # tyylit: docs/stylesheets/vakiolabra.css
 
 def kuponki(a, oikea=None):
     """Rivit kupongin muodossa: kohteet sarakkeina. Varmat kehystetty, tulokset vihreä ✓ / punainen ✗."""
@@ -191,9 +179,11 @@ def kuponki(a, oikea=None):
 
 
 # ---------- mallien rivit ja tietopalkki ----------
-TIETO_CSS = ("<style>.vl-tieto{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.5rem;margin:1em 0}"
-             ".vl-tieto div{border:1px solid var(--md-default-fg-color--lightest);border-radius:6px;padding:.5em .7em}"
-             ".vl-tieto b{display:block;font-size:1.05rem}.vl-tieto span{font-size:.7rem;opacity:.7}</style>")
+TIETO_CSS = ""     # tyylit: docs/stylesheets/vakiolabra.css
+
+SELITE = ('<div class="vl-selite"><span><i class="c-varma"></i>varma</span><span><i class="c-avoin"></i>avoin</span>'
+          '<span><i class="c-ok"></i>osui</span><span><i class="c-ei"></i>ohi</span>'
+          '<span><i class="c-1"></i>1</span><span><i class="c-x"></i>X</span><span><i class="c-2"></i>2</span></div>')
 
 def tietopalkki(a, luk, ennakko, oikea, varmat_osui):
     vaihto = None
@@ -204,8 +194,11 @@ def tietopalkki(a, luk, ennakko, oikea, varmat_osui):
     pp = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
     kortit = [(f"{a['pohja_rivit']} riviä", "järjestelmäpohja"), (f"{pp} %", "kaikki 7 varmaa osuvat")]
     if vaihto: kortit.append((f"{vaihto:,.0f} €".replace(",", " "), "pelivaihto lukitushetkellä" if luk is not None else "pelivaihto ennakossa"))
-    if oikea: kortit.append((f"{varmat_osui}/7", "varmaa osui"))
-    return TIETO_CSS + '<div class="vl-tieto">' + "".join(f"<div><b>{b}</b><span>{t}</span></div>" for b, t in kortit) + "</div>"
+    luokat = [""] * len(kortit)
+    if oikea:
+        kortit.append((f"{varmat_osui}/7", "varmaa osui")); luokat.append("ok" if varmat_osui >= 5 else "ei" if varmat_osui <= 3 else "")
+    return (TIETO_CSS + '<div class="vl-tieto">'
+            + "".join(f'<div class="{c}"><b>{b}</b><span>{t}</span></div>' for (b, t), c in zip(kortit, luokat)) + "</div>" + SELITE)
 
 KIRJAIMET = "ABCDEFGHIJ"
 
@@ -248,7 +241,7 @@ def mallit_osio(did, oikea, tul, a=None):
     return ("## Mallien rivit\n\nMitä merkkejä kukin malli pelasi kussakin kohteessa. Merkki on mukana, jos vähintään 10 % "
             "mallin riveistä pelasi sitä, ja lihavoitu merkki on mallin yleisin. Hiiren alla näkyvät tarkat osuudet."
             + (" Vihreä = oikea merkki oli mukana, yliviivattu punainen = ei ollut." if oikea else "") + "\n\n"
-            + KUPONKI_CSS + "<style>.vl-m td.ei{text-decoration:line-through}</style>"
+            + KUPONKI_CSS
             + '<div class="vl-kuponki vl-m"><table class="vl-k">'
             + f"<thead><tr><th>Kohde</th>{otsake}</tr></thead><tbody>{''.join(rivit)}{alarivi}</tbody></table></div>\n\n"
             + f"<small>{selite}. Lisätietoa [Menetelmät](../../menetelmat.md#variantit)-sivulla.</small>\n")
@@ -404,13 +397,18 @@ def postaus(did, ai=True, uusi=False):
         tila = ""
     ai_osio = teksti or ""
     malli_rivi = f"Ingressi: paikallinen kielimalli ({malli}). " if teksti else ""
+    otsikon_tila = ""   # täytetään, kun tulokset tiedetään
 
     tul = lue_tulokset(did)
     oikea = tul.oikea_rivi.iloc[0] if tul is not None else None
     pohja = a["pohja"].split()
 
     def kolmikko(d, kor):
-        return " · ".join((f"**{p100(d[m])}**" if m == kor else p100(d[m])) for m in "1X2")
+        palkki = ('<span class="vl-pb">' + "".join(f'<i class="p{m.lower()}" style="width:{100 * d[m]:.0f}%"></i>' for m in "1X2")
+                  + "</span>")
+        luvut = " · ".join((f"<b>{p100(d[m])}</b>" if m == kor else p100(d[m])) for m in "1X2")
+        return f'{palkki}<span class="vl-pn">{luvut}</span>'
+
 
     rivit, varmat_osui, varmoja = [], 0, 0
     for i, x in enumerate(a["kohteet"]):
@@ -421,6 +419,8 @@ def postaus(did, ai=True, uusi=False):
     otsikko = "| # | Ottelu | Kertoimet % 1·X·2 | Veikkaajat % 1·X·2 |"
     viiva = "|---|---|---|---|"
     oikein_rivi = sum(r == o for r, o in zip(a["rivi"].split(), oikea)) if oikea else None
+    otsikon_tila = (f" – tulokset: {varmat_osui}/7 varmaa" if oikea else " – ei lukittu" if suljettu
+                    else " – ennakko" if on_ennakko else " – lukittu")
     tulos_yht = (f"\n**Varmat osuivat {varmat_osui}/{varmoja}.** Todennäköisin rivi sai {oikein_rivi}/13 oikein.\n"
                  if oikea else "")
     p_txt = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
@@ -444,7 +444,7 @@ categories:
 slug: kierros-{did}
 ---
 
-# Lauantaivakio, viikko {viikko} ({dt.date.fromisoformat(pvm):%d.%m.%Y})
+# Lauantaivakio {dt.date.fromisoformat(pvm):%d.%m.%Y}{otsikon_tila}
 
 {tila}
 {tietopalkki(a, luk, ennakko, oikea, varmat_osui)}
@@ -469,7 +469,7 @@ Rivi = todennäköisin rivi. Pohjassa on 7 varmaa (kehystetty) ja 6 avointa kohd
 {viiva}
 {chr(10).join(rivit)}
 
-🔒 = varma. Lihavoitu luku on todennäköisin merkki.
+🔒 = varma. Palkki ja luvut järjestyksessä 1 · X · 2, lihavoitu luku on todennäköisin merkki.
 
 {mallit_osio(did, oikea, tul, a) if not on_ennakko else ""}
 {tulos_osio(tul)}
