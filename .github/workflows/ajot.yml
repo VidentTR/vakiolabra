@@ -1,8 +1,8 @@
 name: Ajot
 
 # Ajaa Vakiolabran viikko-ohjelman GitHubin palvelimella, koneesta riippumatta.
-# Vaihe päätellään Suomen ajasta: ke/pe = ennakko, la ennen klo 13 = lukitse, la klo 13 jälkeen = lukitse_h,
-# su/ma = tulokset. Jokainen vaihe on toistettava: jo tehty lukitus jätetään ennalleen, joten varayritykset
+# Vaihe päätellään käynnistäneestä ajastuksesta, ja lukitukset tehdään vain sallitussa aikaikkunassa
+# (lukitse la 8.00–16.50, lukitse_h la 15.00–16.55), koska GitHub voi viivästyttää ajastettuja ajoja tunteja. Jokainen vaihe on toistettava: jo tehty lukitus jätetään ennalleen, joten varayritykset
 # ovat turvallisia. GitHubin ajastus voi myöhästyä ruuhka-aikaan, siksi lauantaina on useita yrityksiä.
 # Cron on UTC-aikaa: talvi (marras–maalis) = Suomi -2 h, kesä (huhti–loka) = Suomi -3 h.
 on:
@@ -47,9 +47,9 @@ jobs:
       TZ: Europe/Helsinki
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -60,19 +60,30 @@ jobs:
       - name: Valitse vaihe
         id: v
         run: |
-          VAIHE="${{ inputs.vaihe }}"
+          # Vaihe tulee ajastuksesta, joka käynnisti ajon (GitHub voi viivästyttää ajoa tunteja).
+          # Lukitukset tehdään vain sallitussa ikkunassa, jottei myöhästynyt ajo lukitse väärään aikaan.
+          VAIHE="${{ inputs.vaihe }}"; CRON="${{ github.event.schedule }}"
           if [ -z "$VAIHE" ] || [ "$VAIHE" = "auto" ]; then
-            PV=$(date +%u); H=$(date +%-H)
-            case "$PV" in
-              3|5) VAIHE=ennakko ;;
-              6)   if [ "$H" -lt 13 ]; then VAIHE=lukitse; else VAIHE=lukitse_h; fi ;;
-              *)   VAIHE=tulokset ;;
+            case "$CRON" in
+              *" 3,5")           VAIHE=ennakko ;;
+              "7 8 "*|"37 8 "*|"7 7 "*|"37 7 "*) [ "${CRON##* }" = "6" ] && VAIHE=lukitse || VAIHE=tulokset ;;
+              *" 6")             VAIHE=lukitse_h ;;
+              *)                 VAIHE=tulokset ;;
+            esac
+            PV=$(date +%u); HM=$((10#$(date +%H%M)))
+            case "$VAIHE" in
+              ennakko)   { [ "$PV" -ge 3 ] && [ "$PV" -le 5 ]; } || { [ "$PV" = 6 ] && [ $HM -lt 900 ]; } || VAIHE=ohita ;;
+              lukitse)   { [ "$PV" = 6 ] && [ $HM -ge 800 ] && [ $HM -lt 1650 ]; } || VAIHE=ohita ;;
+              lukitse_h) { [ "$PV" = 6 ] && [ $HM -ge 1500 ] && [ $HM -lt 1655 ]; } || VAIHE=ohita ;;
             esac
           fi
           echo "vaihe=$VAIHE" >> "$GITHUB_OUTPUT"
-          echo "Vaihe: $VAIHE  ($(date '+%a %d.%m.%Y %H.%M') Suomen aikaa)"
+          echo "Ajastus: '$CRON'  Vaihe: $VAIHE  ($(date '+%a %d.%m.%Y %H.%M') Suomen aikaa)"
+          [ "$VAIHE" = "ohita" ] && echo "::notice::Ajo myöhästyi sallitusta ikkunasta, vaihe ohitettiin."
+          true
 
       - name: Aja vaihe
+        if: steps.v.outputs.vaihe != 'ohita'
         working-directory: kappyra
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
@@ -84,9 +95,11 @@ jobs:
           fi
 
       - name: Postaukset (ingressit lisää kannettava, kun se on päällä)
+        if: steps.v.outputs.vaihe != 'ohita'
         run: python julkaisu.py kaikki
 
       - name: Tallenna repoon
+        if: steps.v.outputs.vaihe != 'ohita'
         id: t
         run: |
           git config user.name "github-actions[bot]"

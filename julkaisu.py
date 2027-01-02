@@ -190,6 +190,70 @@ def kuponki(a, oikea=None):
     return "".join(osat)
 
 
+# ---------- mallien rivit ja tietopalkki ----------
+TIETO_CSS = ("<style>.vl-tieto{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.5rem;margin:1em 0}"
+             ".vl-tieto div{border:1px solid var(--md-default-fg-color--lightest);border-radius:6px;padding:.5em .7em}"
+             ".vl-tieto b{display:block;font-size:1.05rem}.vl-tieto span{font-size:.7rem;opacity:.7}</style>")
+
+def tietopalkki(a, luk, ennakko, oikea, varmat_osui):
+    vaihto = None
+    if luk is not None and "pelivaihto_eur" in luk and luk.pelivaihto_eur.notna().any():
+        vaihto = luk.pelivaihto_eur.dropna().iloc[0]
+    elif ennakko is not None and "pelivaihto_eur" in ennakko:
+        vaihto = ennakko.pelivaihto_eur.iloc[0]
+    pp = f"{100 * a['p_pohja']:.1f}".replace(".", ",")
+    kortit = [(f"{a['pohja_rivit']} riviä", "järjestelmäpohja"), (f"{pp} %", "kaikki 7 varmaa osuvat")]
+    if vaihto: kortit.append((f"{vaihto:,.0f} €".replace(",", " "), "pelivaihto lukitushetkellä" if luk is not None else "pelivaihto ennakossa"))
+    if oikea: kortit.append((f"{varmat_osui}/7", "varmaa osui"))
+    return TIETO_CSS + '<div class="vl-tieto">' + "".join(f"<div><b>{b}</b><span>{t}</span></div>" for b, t in kortit) + "</div>"
+
+KIRJAIMET = "ABCDEFGHIJ"
+
+def mallien_rivit(did):
+    """Kaikkien lukittujen varianttien rivit yhdestä kierroksesta: {variantti: [rivi, ...]}."""
+    rivit = {}
+    for nimi in (f"lukitus_{did}.csv", f"lukitus_H_{did}.csv", f"lukitus_IJ_{did}.csv"):
+        fn = os.path.join(LOKI, nimi)
+        if not os.path.exists(fn): continue
+        df = pd.read_csv(fn, dtype={"rivi": str})
+        for v, g in df.groupby("variantti", sort=False): rivit[v] = list(g.rivi)
+    return dict(sorted(rivit.items()))
+
+def mallit_osio(did, oikea, tul, a=None):
+    R = mallien_rivit(did)
+    if not R: return ""
+    vs = list(R)
+    otsake = "".join(f'<th title="{VARIANTIT.get(v, v)}">{v[0]}</th>' for v in vs)
+    rivit = []
+    for i in range(13):
+        solut = []
+        for v in vs:
+            merkit = [r[i] for r in R[v] if len(r) == 13]
+            n = len(merkit) or 1
+            osuus = {m: merkit.count(m) / n for m in "1X2"}
+            mukana = [m for m in "1X2" if osuus[m] >= 0.10] or [max(osuus, key=osuus.get)]
+            paa = max(osuus, key=osuus.get)
+            teksti = "".join(f"<b>{m}</b>" if m == paa and len(mukana) > 1 else m for m in mukana)
+            title = " · ".join(f"{m} {100 * osuus[m]:.0f} %" for m in "1X2" if osuus[m] > 0)
+            luokka = ""
+            if oikea: luokka = ' class="ok"' if oikea[i] in mukana else ' class="ei"'
+            solut.append(f'<td{luokka} title="{title}">{teksti}</td>')
+        nimi = a["kohteet"][i]["ottelu"] if a else ""
+        rivit.append(f'<tr><th title="{nimi}">{i + 1}</th>{"".join(solut)}</tr>')
+    alarivi = f"<tr><th>Rivejä</th>{''.join(f'<td>{len(R[v])}</td>' for v in vs)}</tr>"
+    if tul is not None:
+        paras = dict(zip(tul.variantti, tul.paras))
+        alarivi += f"<tr><th>Paras</th>{''.join(f'<td>{paras.get(v, chr(8211))}</td>' for v in vs)}</tr>"
+    selite = " · ".join(f"**{v[0]}** {VARIANTIT.get(v, v)}" for v in vs)
+    return ("## Mallien rivit\n\nMitä merkkejä kukin malli pelasi kussakin kohteessa. Merkki on mukana, jos vähintään 10 % "
+            "mallin riveistä pelasi sitä, ja lihavoitu merkki on mallin yleisin. Hiiren alla näkyvät tarkat osuudet."
+            + (" Vihreä = oikea merkki oli mukana, yliviivattu punainen = ei ollut." if oikea else "") + "\n\n"
+            + KUPONKI_CSS + "<style>.vl-m td.ei{text-decoration:line-through}</style>"
+            + '<div class="vl-kuponki vl-m"><table class="vl-k">'
+            + f"<thead><tr><th>Kohde</th>{otsake}</tr></thead><tbody>{''.join(rivit)}{alarivi}</tbody></table></div>\n\n"
+            + f"<small>{selite}. Lisätietoa [Menetelmät](../../menetelmat.md#variantit)-sivulla.</small>\n")
+
+
 def kooste(a):
     """Lukijalle silmäiltävä tiivistelmä: tärkeimmät luvut listana ja veikkaajien poikkeamat taulukkona."""
     K = a["kohteet"]; var = [x for x in K if x["rooli"] == "varma"]; auki = [x for x in K if x["rooli"] == "auki"]
@@ -383,6 +447,8 @@ slug: kierros-{did}
 # Lauantaivakio, viikko {viikko} ({dt.date.fromisoformat(pvm):%d.%m.%Y})
 
 {tila}
+{tietopalkki(a, luk, ennakko, oikea, varmat_osui)}
+
 {ai_osio}
 
 <!-- more -->
@@ -405,6 +471,7 @@ Rivi = todennäköisin rivi. Pohjassa on 7 varmaa (kehystetty) ja 6 avointa kohd
 
 🔒 = varma. Lihavoitu luku on todennäköisin merkki.
 
+{mallit_osio(did, oikea, tul, a) if not on_ennakko else ""}
 {tulos_osio(tul)}
 {lukitus_osio}
 ---
