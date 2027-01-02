@@ -67,6 +67,8 @@ def analysoi(k, P, pop, mk_lippu=None):
         kohteet.append(dict(
             kohde=i + 1, ottelu=f"{r.koti} – {r.vieras}", koti=r.koti, vieras=r.vieras,
             kertoimet=bool(mk_lippu[i]) if mk_lippu is not None else True,
+            elo=(bool(r.elo) if hasattr(r, "elo") and not pd.isna(r.elo)
+                 else getattr(r, "lahde", "kerroin") != "ei tietoa"),
             markkina={M[x]: round(float(P[i, x]), 3) for x in range(3)},
             peli={M[x]: round(float(pop[i, x]), 3) for x in range(3)},
             suosikki=M[fav[i]], suosikin_tn=round(float(pf[i]), 3),
@@ -238,12 +240,22 @@ def mallit_osio(did, oikea, tul, a=None):
         paras = dict(zip(tul.variantti, tul.paras))
         alarivi += f"<tr><th>Paras</th>{''.join(f'<td>{paras.get(v, chr(8211))}</td>' for v in vs)}</tr>"
     selite = " · ".join(f"**{v[0]}** {VARIANTIT.get(v, v)}" for v in vs)
+    huom = []
+    if a:
+        ei_elo = [str(x["kohde"]) for x in a["kohteet"] if not x.get("elo", True)]
+        ei_k = [str(x["kohde"]) for x in a["kohteet"] if not x["kertoimet"]]
+        if ei_elo: huom.append(f"Kohteissa {', '.join(ei_elo)} Elo-mallilla ei ollut dataa, koska ottelut eivät ole "
+                               "Valioliigasta tai Championshipistä. Siksi Elo-mallit A–C jakoivat merkit niissä tasan.")
+        if ei_k: huom.append(f"Kohteisiin {', '.join(ei_k)} ei löytynyt kertoimia (kertoimet haetaan Englannin "
+                             "neljältä ylimmältä sarjatasolta), joten kertoimiin perustuvat mallit käyttivät niissä Elo-mallia "
+                             "tai, jos sitäkään ei ollut, tasajakoa.")
     return ("## Mallien rivit\n\nMitä merkkejä kukin malli pelasi kussakin kohteessa. Merkki on mukana, jos vähintään 10 % "
             "mallin riveistä pelasi sitä, ja lihavoitu merkki on mallin yleisin. Hiiren alla näkyvät tarkat osuudet."
             + (" Vihreä = oikea merkki oli mukana, yliviivattu punainen = ei ollut." if oikea else "") + "\n\n"
             + KUPONKI_CSS
             + '<div class="vl-kuponki vl-m"><table class="vl-k">'
             + f"<thead><tr><th>Kohde</th>{otsake}</tr></thead><tbody>{''.join(rivit)}{alarivi}</tbody></table></div>\n\n"
+            + ("!!! note \"Puuttuva data\"\n    " + " ".join(huom) + "\n\n" if huom else "")
             + f"<small>{selite}. Lisätietoa [Menetelmät](../../menetelmat.md#variantit)-sivulla.</small>\n")
 
 
@@ -414,7 +426,10 @@ def postaus(did, ai=True, uusi=False):
     for i, x in enumerate(a["kohteet"]):
         varma = x["rooli"] == "varma"
         if oikea and varma: varmoja += 1; varmat_osui += oikea[i] in pohja[i]
-        rivit.append(f"| {x['kohde']} | {x['ottelu']}{' 🔒' if varma else ''} | {kolmikko(x['markkina'], x['suosikki'])} "
+        kerr = (kolmikko(x['markkina'], x['suosikki']) if x["kertoimet"]
+                else '<span class="vl-pn">ei kertoimia' + (" – Elo-malli: " + " · ".join(p100(x['markkina'][m]) for m in "1X2")
+                                                           if x.get("elo") else " – merkit tasan") + "</span>")
+        rivit.append(f"| {x['kohde']} | {x['ottelu']}{' 🔒' if varma else ''} | {kerr} "
                      f"| {kolmikko(x['peli'], max(x['peli'], key=x['peli'].get))} |")
     otsikko = "| # | Ottelu | Kertoimet % 1·X·2 | Veikkaajat % 1·X·2 |"
     viiva = "|---|---|---|---|"
