@@ -6,6 +6,8 @@
 
 **🔒 Lukittu**
 
+Tämä kierros tarjoaa haasteellisen sekoituksen, jossa seitsemän varmaa ja kuusi avointa kohdetta asettavat Vakion pelaajat koetukselle. Kiinnostavinta on kohteessa 9 Cambridge U – Mansfield havaittava ero, jossa veikkaajat suosivat kotivoittoa huomattavasti enemmän kuin kertoimet antavat ymmärtää. Vaikka Arsenalin kotivoitto on kierroksen vahvin varma, kaikkien varmien samanaikaisten osujen todennäköisyys on vain noin 3,6 %.
+
 - **Vahvin varma:** 1. Arsenal – Ipswich T – merkki 1, 83 %
 - **Heikoin varma:** 4. Sunderland – Hull – merkki 1, 47 %
 - **Tasaisin kohde:** 11. Northampton T – Bristol R – mikään merkki ei ylitä 36 %

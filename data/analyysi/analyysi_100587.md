@@ -1,0 +1,2 @@
+malli: gemma4:12b
+Tämä kierros tarjoaa haasteellisen sekoituksen, jossa seitsemän varmaa ja kuusi avointa kohdetta asettavat Vakion pelaajat koetukselle. Kiinnostavinta on kohteessa 9 Cambridge U – Mansfield havaittava ero, jossa veikkaajat suosivat kotivoittoa huomattavasti enemmän kuin kertoimet antavat ymmärtää. Vaikka Arsenalin kotivoitto on kierroksen vahvin varma, kaikkien varmien samanaikaisten osujen todennäköisyys on vain noin 3,6 %.
